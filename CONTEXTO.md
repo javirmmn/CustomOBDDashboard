@@ -173,6 +173,8 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 
 ## 12. Cómo subir a Play (resumen)
 
+**Clave de subida nueva (2026-11-30):** se pidió a Google cambiar la clave de subida; la nueva es **válida en Play a partir del 2 de diciembre de 2026, 13:25** y desde entonces el keystore antiguo ya no sirve para subir. El keystore y sus datos los guarda el usuario fuera del repositorio (nunca se versionan); la huella del certificado se puede consultar en Play Console → Integridad de la app → Firma de aplicaciones. La versión 14 (1.6.0) ya está firmada con la clave nueva, pendiente de subir a prueba interna cuando la clave esté activa.
+
 1. Android Studio en rama `main` → Build → Generate Signed App Bundle → keystore de siempre → release.
 2. Play Console → Prueba interna → Crear nueva versión → subir `app/release/app-release.aab` → notas dentro de `<es-ES>…</es-ES>` → no "Incluir" la versión anterior → Siguiente → Guardar y publicar.
 3. Actualizar desde Play Store en el móvil (sin desinstalar, salvo que cambie el `CarAppService`).
