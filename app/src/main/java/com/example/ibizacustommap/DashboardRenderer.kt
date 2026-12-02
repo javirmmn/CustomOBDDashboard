@@ -118,6 +118,10 @@ class DashboardRenderer(
 
     /** Trazados reutilizados en cada frame (barra en paralelogramo, cajetín del aviso). */
     private val barPath = Path()
+
+    /** Arco activo y su borde sobre la placa (siguen la forma real de los anillos). */
+    private val bandPath = Path()
+    private val edgePath = Path()
     private val bannerPath = Path()
 
     /** Alto de la cifra "8" por unidad de tamaño de letra (para dimensionar la marcha). */
@@ -472,6 +476,27 @@ class DashboardRenderer(
 
         /** Radio desde el que salen hacia dentro las marcas de la escala: en la placa, el borde interior del surco (sobre el anillo interior). */
         val tickR = if (plateMode) pt.grooveInner / PLATE_LOCAL else gInner
+
+        /**
+         * Forma real de los anillos de la placa: no son círculos. En la mitad
+         * de arriba sí lo son (radios de PlateTheme), pero hacia abajo se
+         * cierran: el radio a un ángulo de seno s es R − squash·max(0, s + lift),
+         * con un lift por borde (desde qué altura empieza a cerrarse; > 0, por
+         * encima de la horizontal). Medido en la placa con un error de ~3 px.
+         * En procedural squash = 0: círculos.
+         */
+        val squash = if (plateMode) pt.squashPx / PLATE_LOCAL else 0f
+
+        /** Lift de los bordes interior y exterior del arco activo. */
+        val liftIn = if (arcOnBand) pt.bandInnerLift else pt.grooveInnerLift
+        val liftOut = if (arcOnBand) pt.bandOuterLift else pt.grooveOuterLift
+
+        /** Lift de las marcas (siguen el anillo interior) y de los números (A: anillo interior; B: centro del surco). */
+        val liftTicks = pt.grooveInnerLift
+        val liftNumbers = if (arcOnBand) (pt.grooveInnerLift + pt.grooveOuterLift) / 2f else pt.grooveInnerLift
+
+        /** Cuánto se cierra hacia dentro (local) un borde de [lift] en la dirección de seno [sin]. */
+        fun shrink(sin: Float, lift: Float) = squash * max(0f, sin + lift)
 
         fun angleFor(rpm: Float) = startDeg + sweepFor(rpm)
         fun sweepFor(rpm: Float) =
@@ -1163,23 +1188,20 @@ class DashboardRenderer(
             ).apply { setLocalMatrix(g.fromZero) }
             arc(c, g.gR, g.startDeg, g.sweepFor(RpmScale.RED_RPM), band)
         }
-        val gain = if (g.arcOnBand) sTheme.plate.additiveGain else 1f
-        band.shader = RadialGradient(
-            0f, 0f, g.gOuter,
-            intArrayOf(
-                scaleRgb(arcTheme.redIdleInnerColor, gain),
-                scaleRgb(arcTheme.redIdleInnerColor, gain),
-                scaleRgb(arcTheme.redIdleOuterColor, gain),
-            ),
-            floatArrayOf(0f, g.gInner / g.gOuter, 1f), Shader.TileMode.CLAMP,
-        )
-        setAdditive(band, g.arcOnBand)
-        arc(c, g.gR, redStart, redSweep, band)
-        setAdditive(band, false)
-        band.shader = null
-        sg?.let {
-            band.color = Color.rgb(120, 8, 16)
-            arc(it, g.gR, redStart, redSweep, band)
+        // Zona roja en reposo con su halo. Con la placa no: el rojo solo
+        // aparece cuando las vueltas llegan a él (capa dinámica).
+        if (!g.plateMode) {
+            band.shader = RadialGradient(
+                0f, 0f, g.gOuter,
+                intArrayOf(arcTheme.redIdleInnerColor, arcTheme.redIdleInnerColor, arcTheme.redIdleOuterColor),
+                floatArrayOf(0f, g.gInner / g.gOuter, 1f), Shader.TileMode.CLAMP,
+            )
+            arc(c, g.gR, redStart, redSweep, band)
+            band.shader = null
+            sg?.let {
+                band.color = Color.rgb(120, 8, 16)
+                arc(it, g.gR, redStart, redSweep, band)
+            }
         }
 
         // Relieve de la banda: filo exterior claro, filo interior oscuro.
@@ -1212,13 +1234,13 @@ class DashboardRenderer(
                 }
                 tick.color = Color.rgb(170, 170, 176)
                 tick.strokeWidth = gaugeLine(2f)
-                radialLine(c, g, rpm, g.tickR - 3f, g.tickR - 13f, tick)
+                radialLine(c, g, rpm, g.tickR - 3f, g.tickR - 13f, tick, g.liftTicks, g.liftTicks)
             } else {
                 val half = rpm % 500f == 0f
                 tick.color = detail.minorTickColor
                 tick.strokeWidth = gaugeLine(if (half) 2f else 1.5f)
                 val len = if (half) detail.minorTickLength * 1.4f else detail.minorTickLength
-                radialLine(c, g, rpm, g.tickR - 3f, g.tickR - 3f - len, tick)
+                radialLine(c, g, rpm, g.tickR - 3f, g.tickR - 3f - len, tick, g.liftTicks, g.liftTicks)
             }
             rpm += 250f
         }
@@ -1232,12 +1254,16 @@ class DashboardRenderer(
         val rr = if (g.scaleRadius.isNaN()) g.gInner - 16f - num.textSize * 0.5f else g.scaleRadius
         for (k in RpmScale.labels) {
             val a = Math.toRadians(g.angleFor(k * 1000f).toDouble())
+            val ca = cos(a).toFloat()
+            val sa = sin(a).toFloat()
+            // En la placa, siguiendo la forma del anillo (se cierra hacia abajo).
+            val r = rr - g.shrink(sa, g.liftNumbers)
             val red = k * 1000f >= RpmScale.RED_RPM
             num.color = if (red) Color.rgb(0xFF, 0x1A, 0x2A) else WHITE
-            drawCentered(c, k.toString(), rr * cos(a).toFloat(), rr * sin(a).toFloat(), num)
+            drawCentered(c, k.toString(), r * ca, r * sa, num)
             if (red && sg != null) {
                 num.color = Color.rgb(150, 10, 20)
-                drawCentered(sg, k.toString(), rr * cos(a).toFloat(), rr * sin(a).toFloat(), num)
+                drawCentered(sg, k.toString(), r * ca, r * sa, num)
             }
         }
     }
@@ -1473,7 +1499,7 @@ class DashboardRenderer(
         arcPaint.color = Color.WHITE // opaco: el alfa del color se aplica también al degradado
         arcPaint.shader = silver
         arcPaint.strokeWidth = g.band
-        c.drawArc(arcRect, g.startDeg, silverSweep, false, arcPaint)
+        bandArc(c, g, g.startDeg, silverSweep, arcPaint)
         arcPaint.shader = null
 
         // Zona roja encendida: degradado radial y halo.
@@ -1481,24 +1507,24 @@ class DashboardRenderer(
             val start = g.angleFor(RpmScale.RED_RPM)
             val sweep = g.sweepFor(v) - g.sweepFor(RpmScale.RED_RPM)
             arcPaint.shader = redActive
-            c.drawArc(arcRect, start, sweep, false, arcPaint)
+            bandArc(c, g, start, sweep, arcPaint)
             arcPaint.shader = null
             glow?.let {
                 glowStroke.color = arcTheme.redOuterColor
                 glowStroke.strokeWidth = g.band + 6f
-                it.drawArc(arcRect, start, sweep, false, glowStroke)
+                bandArc(it, g, start, sweep, glowStroke, grow = 3f)
             }
         }
 
         // Corte: todo el arco parpadea en rojo.
         if (RpmScale.isAtLimit(v) && (nowMs / BLINK_MS) % 2L == 0L) {
             arcPaint.shader = redActive
-            c.drawArc(arcRect, g.startDeg, g.sweepDeg, false, arcPaint)
+            bandArc(c, g, g.startDeg, g.sweepDeg, arcPaint)
             arcPaint.shader = null
             glow?.let {
                 glowStroke.color = arcTheme.redOuterColor
                 glowStroke.strokeWidth = g.band + 8f
-                it.drawArc(arcRect, g.startDeg, g.sweepDeg, false, glowStroke)
+                bandArc(it, g, g.startDeg, g.sweepDeg, glowStroke, grow = 4f)
             }
         }
 
@@ -1506,8 +1532,13 @@ class DashboardRenderer(
         val litSweep = g.sweepFor(v)
         arcPaint.color = Color.argb(alpha255(arcTheme.specularAlpha), 255, 255, 255)
         arcPaint.strokeWidth = 2f * gaugePx
-        tmpRect.set(-(g.gOuter - gaugePx), -(g.gOuter - gaugePx), g.gOuter - gaugePx, g.gOuter - gaugePx)
-        c.drawArc(tmpRect, g.startDeg, litSweep, false, arcPaint)
+        if (g.plateMode) {
+            profileEdge(edgePath, g, g.startDeg, litSweep, g.gOuter - gaugePx, g.liftOut)
+            c.drawPath(edgePath, arcPaint)
+        } else {
+            tmpRect.set(-(g.gOuter - gaugePx), -(g.gOuter - gaugePx), g.gOuter - gaugePx, g.gOuter - gaugePx)
+            c.drawArc(tmpRect, g.startDeg, litSweep, false, arcPaint)
+        }
 
         // Separadores negros de 3 px por encima del relleno.
         linePaint.strokeCap = Paint.Cap.BUTT
@@ -1869,26 +1900,39 @@ class DashboardRenderer(
         canvas.scale(g.k, g.k)
         p.strokeWidth = CALIB_LINE_PX * gaugePx
         if (g.plateMode) {
+            // Bordes reales (perfil de la placa), en toda la vuelta.
             val pt = sTheme.plate
             p.color = CALIB_ORANGE
-            canvas.drawCircle(0f, 0f, pt.grooveInner / PLATE_LOCAL, p)
-            canvas.drawCircle(0f, 0f, pt.grooveOuter / PLATE_LOCAL, p)
+            calibEdge(canvas, g, pt.grooveInner / PLATE_LOCAL, pt.grooveInnerLift, p)
+            calibEdge(canvas, g, pt.grooveOuter / PLATE_LOCAL, pt.grooveOuterLift, p)
             p.color = CALIB_BLUE
-            canvas.drawCircle(0f, 0f, pt.bandInner / PLATE_LOCAL, p)
-            canvas.drawCircle(0f, 0f, pt.bandOuter / PLATE_LOCAL, p)
+            calibEdge(canvas, g, pt.bandInner / PLATE_LOCAL, pt.bandInnerLift, p)
+            calibEdge(canvas, g, pt.bandOuter / PLATE_LOCAL, pt.bandOuterLift, p)
             p.color = CALIB_GREEN
-            canvas.drawCircle(0f, 0f, g.scaleRadius, p)
+            calibEdge(canvas, g, g.scaleRadius, g.liftNumbers, p)
+            p.color = CALIB_RED
+            profileEdge(edgePath, g, g.startDeg, g.sweepDeg, g.gInner, g.liftIn)
+            canvas.drawPath(edgePath, p)
+            profileEdge(edgePath, g, g.startDeg, g.sweepDeg, g.gOuter, g.liftOut)
+            canvas.drawPath(edgePath, p)
+        } else {
+            p.color = CALIB_RED
+            arc(canvas, g.gInner, g.startDeg, g.sweepDeg, p)
+            arc(canvas, g.gOuter, g.startDeg, g.sweepDeg, p)
         }
-        p.color = CALIB_RED
-        arc(canvas, g.gInner, g.startDeg, g.sweepDeg, p)
-        arc(canvas, g.gOuter, g.startDeg, g.sweepDeg, p)
         p.color = Color.WHITE
         val ray = g.gOuter + CALIB_RAY_EXTRA
-        radialLine(canvas, g, 0f, 0f, ray, p)
-        radialLine(canvas, g, RpmScale.MAX_RPM, 0f, ray, p)
+        radialLine(canvas, g, 0f, 0f, ray, p, NO_LIFT, NO_LIFT)
+        radialLine(canvas, g, RpmScale.MAX_RPM, 0f, ray, p, NO_LIFT, NO_LIFT)
         canvas.drawLine(-CALIB_CROSS, 0f, CALIB_CROSS, 0f, p)
         canvas.drawLine(0f, -CALIB_CROSS, 0f, CALIB_CROSS, p)
         canvas.restore()
+    }
+
+    /** Calibración: un borde de la placa en toda la vuelta. */
+    private fun calibEdge(canvas: Canvas, g: Geometry, r: Float, lift: Float, p: Paint) {
+        profileEdge(edgePath, g, 0f, 360f, r, lift)
+        canvas.drawPath(edgePath, p)
     }
 
     /** Overlay de métricas (activable desde la pantalla de ajuste): FPS, medias y p95. */
@@ -1966,12 +2010,64 @@ class DashboardRenderer(
         c.drawArc(tmpRect, start, sweep, false, p)
     }
 
-    /** Línea radial del cuentavueltas (coordenadas locales, centro en 0,0). */
-    private fun radialLine(c: Canvas, g: Geometry, rpm: Float, r1: Float, r2: Float, p: Paint) {
+    /**
+     * Línea radial del cuentavueltas (coordenadas locales, centro en 0,0).
+     * [r1] y [r2] son radios "de arriba"; en la placa cada extremo se cierra
+     * según la forma del anillo con su lift ([lift1], [lift2]; por defecto, los
+     * bordes del arco activo).
+     */
+    private fun radialLine(
+        c: Canvas, g: Geometry, rpm: Float, r1: Float, r2: Float, p: Paint,
+        lift1: Float = g.liftIn, lift2: Float = g.liftOut,
+    ) {
         val a = Math.toRadians(g.angleFor(rpm).toDouble())
         val ca = cos(a).toFloat()
         val sa = sin(a).toFloat()
-        c.drawLine(r1 * ca, r1 * sa, r2 * ca, r2 * sa, p)
+        val q1 = r1 - g.shrink(sa, lift1)
+        val q2 = r2 - g.shrink(sa, lift2)
+        c.drawLine(q1 * ca, q1 * sa, q2 * ca, q2 * sa, p)
+    }
+
+    /**
+     * Tramo del arco activo de [start] a [start] + [sweep] grados con el
+     * pincel [p]. Procedural: drawArc con el trazo del pincel. Placa: relleno
+     * entre los dos bordes reales del surco o de la banda (que no son
+     * círculos), [grow] más ancho por cada lado. Sin reservas (trazado reutilizado).
+     */
+    private fun bandArc(c: Canvas, g: Geometry, start: Float, sweep: Float, p: Paint, grow: Float = 0f) {
+        if (!g.plateMode) {
+            c.drawArc(arcRect, start, sweep, false, p)
+            return
+        }
+        if (sweep <= 0f) return
+        val path = bandPath
+        path.reset()
+        val n = profileSteps(sweep)
+        for (i in 0..n) profilePoint(path, g, start + sweep * i / n, g.gOuter + grow, g.liftOut, i == 0)
+        for (i in n downTo 0) profilePoint(path, g, start + sweep * i / n, g.gInner - grow, g.liftIn, false)
+        path.close()
+        val style = p.style
+        p.style = Paint.Style.FILL
+        c.drawPath(path, p)
+        p.style = style
+    }
+
+    /** Borde de la placa (abierto) de radio de arriba [r] y [lift], de [start] a [start] + [sweep] grados. */
+    private fun profileEdge(path: Path, g: Geometry, start: Float, sweep: Float, r: Float, lift: Float) {
+        path.reset()
+        if (sweep <= 0f) return
+        val n = profileSteps(sweep)
+        for (i in 0..n) profilePoint(path, g, start + sweep * i / n, r, lift, i == 0)
+    }
+
+    private fun profileSteps(sweep: Float) = max(2, (sweep / PROFILE_STEP_DEG).roundToInt())
+
+    private fun profilePoint(path: Path, g: Geometry, deg: Float, r: Float, lift: Float, first: Boolean) {
+        val a = Math.toRadians(deg.toDouble())
+        val ca = cos(a).toFloat()
+        val sa = sin(a).toFloat()
+        val q = r - g.shrink(sa, lift)
+        if (first) path.moveTo(q * ca, q * sa) else path.lineTo(q * ca, q * sa)
     }
 
     /**
@@ -2348,6 +2444,12 @@ class DashboardRenderer(
 
         /** Placa: parte del alto de cada mitad de la franja inferior que puede ocupar su bloque. */
         private const val BOTTOM_BLOCK_SHARE = 0.8f
+
+        /** Paso (grados) con el que se recorren los bordes de la placa al dibujar el arco. */
+        private const val PROFILE_STEP_DEG = 1.5f
+
+        /** Lift que no cierra nunca (radios sin deformar). */
+        private const val NO_LIFT = -1f
 
         /** Suma (mezcla aditiva) antes de API 29. */
         private val ADD_MODE = PorterDuffXfermode(PorterDuff.Mode.ADD)

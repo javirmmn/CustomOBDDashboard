@@ -77,6 +77,9 @@ object DebugFrameExporter {
         "chakra" to ("" to ""),
     )
 
+    /** Vueltas para los frames en la zona roja (por debajo del corte, LIMIT_RPM, que hace parpadear todo el arco). */
+    private const val RED_ZONE_RPM = 5800f
+
     /** Tick del simulador en 4ª a ~149 km/h (≈4400 rpm). */
     const val SIM_TICK = 2.72f
 
@@ -116,6 +119,10 @@ object DebugFrameExporter {
         save(render(renderer(withPlate(1, 0)), referenceSnapshot()), File(dir, "debug_frame_placa_A.png"))
         save(render(renderer(withPlate(1, 1)), referenceSnapshot()), File(dir, "debug_frame_placa_B.png"))
         save(render(renderer(calibration = true), referenceSnapshot()), File(dir, "debug_frame_calibracion.png"))
+        // En la zona roja (que con la placa solo aparece al llegar a ella).
+        val red = referenceSnapshot().copy(rpm = RED_ZONE_RPM)
+        save(render(renderer(withPlate(1, 0)), red), File(dir, "debug_frame_placa_A_rojo.png"))
+        save(render(renderer(withPlate(1, 1)), red), File(dir, "debug_frame_placa_B_rojo.png"))
         save(render(renderer(withPlate(0, base.plate.arcVariant)), referenceSnapshot()), File(dir, "debug_frame_procedural.png"))
 
         // Recortes a tamaño real (1:1) para revisar el detalle fino: un panel
