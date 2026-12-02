@@ -65,6 +65,8 @@ object ThemeFields {
         float(PANEL, "bevelAlpha", 0f, 0.5f, true, { it.panel.bevelAlpha }) { t, v -> t.copy(panel = t.panel.copy(bevelAlpha = v)) },
         color(PANEL, "plateColor", true, { it.panel.plateColor }) { t, v -> t.copy(panel = t.panel.copy(plateColor = v)) },
         float(PANEL, "plateBevelAlpha", 0f, 0.5f, true, { it.panel.plateBevelAlpha }) { t, v -> t.copy(panel = t.panel.copy(plateBevelAlpha = v)) },
+        float(PANEL, "chamferOuter", 0f, 40f, true, { it.panel.chamferOuter }) { t, v -> t.copy(panel = t.panel.copy(chamferOuter = v)) },
+        float(PANEL, "chamferInner", 0f, 46f, true, { it.panel.chamferInner }) { t, v -> t.copy(panel = t.panel.copy(chamferInner = v)) },
 
         color(BACKGROUND, "baseColor", true, { it.background.baseColor }) { t, v -> t.copy(background = t.background.copy(baseColor = v)) },
         color(BACKGROUND, "centerColor", true, { it.background.centerColor }) { t, v -> t.copy(background = t.background.copy(centerColor = v)) },
@@ -83,7 +85,7 @@ object ThemeFields {
         color(ARC, "redIdleInnerColor", true, { it.arc.redIdleInnerColor }) { t, v -> t.copy(arc = t.arc.copy(redIdleInnerColor = v)) },
         color(ARC, "redIdleOuterColor", true, { it.arc.redIdleOuterColor }) { t, v -> t.copy(arc = t.arc.copy(redIdleOuterColor = v)) },
 
-        float(GEAR, "size", 80f, 200f, false, { it.gear.size }) { t, v -> t.copy(gear = t.gear.copy(size = v)) },
+        float(GEAR, "heightShare", 0.2f, 0.8f, false, { it.gear.heightShare }) { t, v -> t.copy(gear = t.gear.copy(heightShare = v)) },
         float(GEAR, "haloRadius", 0f, 30f, false, { it.gear.haloRadius }) { t, v -> t.copy(gear = t.gear.copy(haloRadius = v)) },
         float(GEAR, "haloIntensity", 0f, 1f, false, { it.gear.haloIntensity }) { t, v -> t.copy(gear = t.gear.copy(haloIntensity = v)) },
         color(GEAR, "haloColor", false, { it.gear.haloColor }) { t, v -> t.copy(gear = t.gear.copy(haloColor = v)) },
@@ -92,10 +94,14 @@ object ThemeFields {
         float(TYPOGRAPHY, "labelRatio", 0.08f, 0.3f, true, { it.typography.labelRatio }) { t, v -> t.copy(typography = t.typography.copy(labelRatio = v)) },
         float(TYPOGRAPHY, "unitRatio", 0.08f, 0.3f, true, { it.typography.unitRatio }) { t, v -> t.copy(typography = t.typography.copy(unitRatio = v)) },
         color(TYPOGRAPHY, "labelColor", true, { it.typography.labelColor }) { t, v -> t.copy(typography = t.typography.copy(labelColor = v)) },
+        float(TYPOGRAPHY, "speedSize", 20f, 70f, false, { it.typography.speedSize }) { t, v -> t.copy(typography = t.typography.copy(speedSize = v)) },
+        float(TYPOGRAPHY, "topSize", 10f, 40f, false, { it.typography.topSize }) { t, v -> t.copy(typography = t.typography.copy(topSize = v)) },
+        float(TYPOGRAPHY, "scaleNumberSize", 12f, 40f, true, { it.typography.scaleNumberSize }) { t, v -> t.copy(typography = t.typography.copy(scaleNumberSize = v)) },
 
         float(LAYOUT, "columnMin", 120f, 340f, true, { it.layout.columnMin }) { t, v -> t.copy(layout = t.layout.copy(columnMin = v)) },
         float(LAYOUT, "columnMax", 160f, 400f, true, { it.layout.columnMax }) { t, v -> t.copy(layout = t.layout.copy(columnMax = v)) },
         float(LAYOUT, "gaugeHeightShare", 0.6f, 1f, true, { it.layout.gaugeHeightShare }) { t, v -> t.copy(layout = t.layout.copy(gaugeHeightShare = v)) },
+        float(LAYOUT, "iconScale", 0.4f, 1.4f, true, { it.layout.iconScale }) { t, v -> t.copy(layout = t.layout.copy(iconScale = v)) },
     )
 
     fun fieldsOf(group: ThemeGroup) = all.filter { it.group === group }

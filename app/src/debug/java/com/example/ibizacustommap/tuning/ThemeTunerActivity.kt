@@ -71,6 +71,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.ibizacustommap.DashDebug
 import com.example.ibizacustommap.DashTheme
+import com.example.ibizacustommap.DashTypefaces
 import com.example.ibizacustommap.DashboardRenderer
 import com.example.ibizacustommap.DashboardSimulator
 import com.example.ibizacustommap.DebugFrameExporter
@@ -133,7 +134,7 @@ private fun rememberPreview(animate: Boolean): PreviewState {
     val animateNow by rememberUpdatedState(animate)
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
-            val renderer = DashboardRenderer(DashboardRenderer.loadLogo(context.resources), debugOverlay = false)
+            val renderer = DashboardRenderer(DashboardRenderer.loadLogo(context.resources), debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
             val bitmaps = Array(2) { Bitmap.createBitmap(PREVIEW_W, PREVIEW_H, Bitmap.Config.ARGB_8888) }
             val canvases = Array(2) { Canvas(bitmaps[it]) }
             val reference = DebugFrameExporter.referenceSnapshot()

@@ -53,6 +53,18 @@ object DebugFrameExporter {
         rangeKm = 410f,
     )
 
+    /**
+     * Fuentes candidatas (Google Fonts, OFL): nombre de carpeta → ajustes de
+     * fuente variable para números y etiquetas ("" en fuentes estáticas, que
+     * traen ya su grosor en el fichero).
+     */
+    private val FONT_CANDIDATES = listOf(
+        "titillium" to ("" to ""),
+        "exo2" to ("'wght' 700" to "'wght' 500"),
+        "saira" to ("'wght' 700" to "'wght' 500"),
+        "chakra" to ("" to ""),
+    )
+
     /** Tick del simulador en 4ª a ~149 km/h (≈4400 rpm). */
     const val SIM_TICK = 2.72f
 
@@ -67,11 +79,26 @@ object DebugFrameExporter {
 
         // En vivo (sin la franja SIMULACIÓN) y sin chivato de debug, como se vería en el coche.
         val out = File(dir, "debug_frame.png")
-        val reference = DashboardRenderer(logo, debugOverlay = false)
+        val reference = DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
         save(render(reference, referenceSnapshot()), out)
         reference.lastBloom?.let { save(it, File(dir, "debug_bloom.png")) }
 
-        save(render(DashboardRenderer(logo, debugOverlay = false), DashboardSimulator.at(SIM_TICK)), File(dir, "debug_frame_sim.png"))
+        save(render(DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources)), DashboardSimulator.at(SIM_TICK)), File(dir, "debug_frame_sim.png"))
+
+        // Candidatas de fuente (solo si se han copiado al almacenamiento interno,
+        // files/fonts/<nombre>/, p. ej. con `adb shell run-as`): un frame
+        // completo con cada una, para elegir comparando.
+        for ((name, axes) in FONT_CANDIDATES) {
+            val folder = File(context.filesDir, "fonts/$name")
+            val number = File(folder, "number.ttf")
+            val label = File(folder, "label.ttf")
+            if (!number.exists() || !label.exists()) continue
+            val typefaces = DashTypefaces.fromFiles(number, axes.first, label, axes.second)
+            save(
+                render(DashboardRenderer(logo, debugOverlay = false, typefaces = typefaces), referenceSnapshot()),
+                File(dir, "debug_font_$name.png"),
+            )
+        }
 
         Log.i(TAG, "Frames de depuración guardados en ${dir.absolutePath}")
         return out

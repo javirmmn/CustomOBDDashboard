@@ -16,10 +16,11 @@ internal object DashboardIcons {
 
     enum class Icon { COOLANT, INTAKE, LOAD, BOOST, PEDAL, TARGET, SPARK_PLUG, FUEL_DROP, FUEL_PUMP }
 
+    // Geometría angular: trazos con remate cuadrado y uniones en ángulo.
     private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeCap = Paint.Cap.ROUND
-        strokeJoin = Paint.Join.ROUND
+        strokeCap = Paint.Cap.SQUARE
+        strokeJoin = Paint.Join.MITER
     }
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val path = Path()
@@ -56,7 +57,7 @@ internal object DashboardIcons {
                 c.drawLine(px(0.5f), py(0.22f), px(0.62f), py(0.22f), stroke)
                 c.drawCircle(px(0.5f), py(0.38f), size * 0.07f, fill)
                 oval.set(px(0.22f), py(0.52f), px(0.78f), py(0.9f))
-                c.drawRoundRect(oval, size * 0.06f, size * 0.06f, stroke)
+                c.drawRect(oval, stroke)
                 c.drawLine(px(0.08f), py(0.62f), px(0.22f), py(0.62f), stroke)
                 c.drawLine(px(0.08f), py(0.8f), px(0.22f), py(0.8f), stroke)
                 c.drawLine(px(0.78f), py(0.62f), px(0.92f), py(0.62f), stroke)
@@ -126,7 +127,7 @@ internal object DashboardIcons {
                 c.rotate(35f, px(0.5f), py(0.5f))
                 c.drawLine(px(0.5f), py(0.0f), px(0.5f), py(0.12f), stroke)
                 oval.set(px(0.42f), py(0.12f), px(0.58f), py(0.46f))
-                c.drawRoundRect(oval, size * 0.04f, size * 0.04f, stroke)
+                c.drawRect(oval, stroke)
                 for (t in listOf(0.2f, 0.28f, 0.36f)) c.drawLine(px(0.42f), py(t), px(0.58f), py(t), stroke)
                 oval.set(px(0.36f), py(0.46f), px(0.64f), py(0.6f))
                 c.drawRect(oval, fill)
@@ -150,7 +151,7 @@ internal object DashboardIcons {
             }
             Icon.FUEL_PUMP -> {
                 oval.set(px(0.14f), py(0.12f), px(0.58f), py(0.92f))
-                c.drawRoundRect(oval, size * 0.05f, size * 0.05f, stroke)
+                c.drawRect(oval, stroke)
                 oval.set(px(0.24f), py(0.24f), px(0.48f), py(0.44f))
                 c.drawRect(oval, fill)
                 c.drawLine(px(0.06f), py(0.92f), px(0.66f), py(0.92f), stroke)

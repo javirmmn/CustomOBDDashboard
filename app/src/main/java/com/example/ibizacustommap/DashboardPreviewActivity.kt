@@ -74,7 +74,7 @@ class DashboardPreviewActivity : ComponentActivity() {
             }
 
             val snapshot = remember(tick) { DashboardSimulator.at(tick) }
-            val renderer = remember { DashboardRenderer(DashboardRenderer.loadLogo(resources)) }
+            val renderer = remember { DashboardRenderer(DashboardRenderer.loadLogo(resources), typefaces = DashTypefaces.load(resources)) }
 
             Canvas(
                 modifier = Modifier

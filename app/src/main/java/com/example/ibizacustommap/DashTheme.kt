@@ -40,6 +40,8 @@ data class PanelTheme(
     val bevelAlpha: Float = 0.5f,
     val plateColor: Int = 0xFF121216.toInt(),
     val plateBevelAlpha: Float = 0.5f,
+    val chamferOuter: Float = 18.0f,
+    val chamferInner: Float = 30.0f,
 )
 
 data class BackgroundTheme(
@@ -64,21 +66,25 @@ data class ArcTheme(
 )
 
 data class GearTheme(
-    val size: Float = 142.74934f,
+    val heightShare: Float = 0.45f,
     val haloRadius: Float = 9.424248f,
     val haloIntensity: Float = 0.7907686f,
     val haloColor: Int = 0xFFFF111B.toInt(),
 )
 
 data class TypographyTheme(
-    val valueRatio: Float = 0.39614254f,
-    val labelRatio: Float = 0.3f,
-    val unitRatio: Float = 0.23495026f,
+    val valueRatio: Float = 0.285f,
+    val labelRatio: Float = 0.2f,
+    val unitRatio: Float = 0.17f,
     val labelColor: Int = 0xFFA0A0A8.toInt(),
+    val speedSize: Float = 37.5f,
+    val topSize: Float = 18.0f,
+    val scaleNumberSize: Float = 23.0f,
 )
 
 data class LayoutTheme(
     val columnMin: Float = 230.1135f,
     val columnMax: Float = 334.03607f,
     val gaugeHeightShare: Float = 0.9082585f,
+    val iconScale: Float = 0.72f,
 )

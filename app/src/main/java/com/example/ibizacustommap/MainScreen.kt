@@ -38,6 +38,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
     private val renderer = DashboardRenderer(
         DashboardRenderer.loadLogo(carContext.resources),
         metricsSink = DashDebug.carMetrics,
+        typefaces = DashTypefaces.load(carContext.resources),
     )
 
     // Fuente de datos. Se cambian solo desde el hilo principal; el hilo de
