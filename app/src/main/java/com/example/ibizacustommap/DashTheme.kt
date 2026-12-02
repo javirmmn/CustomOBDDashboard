@@ -137,12 +137,15 @@ data class PlateTheme(
     val grooveOuterLift: Float = 0.14f,
     val bandInnerLift: Float = 0.14f,
     val bandOuterLift: Float = -0.1f,
-    val scaleRadius: Float = 270.0f,
+    val scaleRadius: Float = 262.0f,
     val scaleRadiusB: Float = 360.0f,
     val startDeg: Float = 140.0f,
     val sweepDeg: Float = 260.0f,
     val additiveGain: Float = 0.55f,
     val zonePad: Float = 30.0f,
+    val cellTextPad: Float = 64.0f,
+    val cellTextScale: Float = 0.88f,
+    val scaleNumberScale: Float = 0.85f,
 )
 
 data class PlateZonesTheme(

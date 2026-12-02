@@ -615,6 +615,9 @@ class DashboardRenderer(
         /** Margen interior de las zonas de la placa (unidades de diseño). */
         val zonePad = pt.zonePad * designPerPlatePx
 
+        /** Separación del texto de las celdas respecto al borde interior de su zona (unidades de diseño). */
+        val cellTextPad = pt.cellTextPad * designPerPlatePx
+
         /** Alto de referencia de las celdas: en la placa, la media de sus zonas. */
         val panelH = if (plateMode) (leftCells + rightCells).map { it.height() }.average().toFloat() else PANEL_H
         private val cellScale = panelH / PANEL_H
@@ -685,6 +688,7 @@ class DashboardRenderer(
         val bottomUnitSize: Float,
         val bottomLabelSize: Float,
         val bottomIconSize: Float,
+        val bottomIconGap: Float,
         val bottomBaseline: FloatArray,
         val bottomLabelBaseline: FloatArray,
         /** Ign Timing, Lambda, consumo, autonomía: anclaje y ancho máximo del valor. */
@@ -709,17 +713,26 @@ class DashboardRenderer(
         val unitSize = valueSize * ty.unitScale
         val labelSize = valueSize * ty.labelScale
         val iconSize = cap * sTheme.layout.iconScale
-        // Bloque etiqueta + valor centrado en el hueco sobre la barra.
+        // Bloque etiqueta + valor (franja inferior, a tamaño completo).
         val blockH = labelSize * gearCapRatio + LABEL_GAP + cap
-        val valueBaseline = (g.barTop - CELL_TEXT_BOTTOM_GAP + blockH) / 2f
-        val labelBaseline = valueBaseline - cap - LABEL_GAP
+
+        // Celdas: en la placa el texto va algo más pequeño (cellTextScale),
+        // para que quepa holgado dentro de los paneles dibujados.
+        val cellK = if (g.plateMode) sTheme.plate.cellTextScale else 1f
+        val cellCap = cap * cellK
+        val cellValueSize = valueSize * cellK
+        val cellLabelSize = labelSize * cellK
+        // Bloque etiqueta + valor centrado en el hueco sobre la barra.
+        val cellBlockH = cellLabelSize * gearCapRatio + LABEL_GAP + cellCap
+        val valueBaseline = (g.barTop - CELL_TEXT_BOTTOM_GAP + cellBlockH) / 2f
+        val labelBaseline = valueBaseline - cellCap - LABEL_GAP
 
         // Celdas: icono junto al borde exterior y bloque junto al interior.
         // El borde interior lleva el chaflán grande: el bloque se aparta lo justo
-        // para que la etiqueta (lo más alto del bloque) no lo pise. En la placa
-        // las zonas ya están dentro de los paneles: basta su margen.
-        val labelTop = labelBaseline - labelSize * gearCapRatio
-        val innerPad = if (g.plateMode) g.zonePad else max(0f, g.chamferInner - labelTop) + INNER_PAD
+        // para que la etiqueta (lo más alto del bloque) no lo pise. En la placa,
+        // cellTextPad lo separa de los chaflanes dibujados del panel.
+        val labelTop = labelBaseline - cellLabelSize * gearCapRatio
+        val innerPad = if (g.plateMode) g.cellTextPad else max(0f, g.chamferInner - labelTop) + INNER_PAD
         val outerPad = if (g.plateMode) g.zonePad else OUTER_PAD
         val cellIconX = FloatArray(6)
         val cellAnchor = FloatArray(6)
@@ -761,6 +774,7 @@ class DashboardRenderer(
         val anchors: FloatArray
         val iconX: FloatArray
         val dividerX: FloatArray
+        val slotW: FloatArray
         if (g.plateMode) {
             // Placa: cada dato (con su icono) centrado en su mitad de franja,
             // con un solo tamaño para los cuatro: el que quepa en todas.
@@ -776,20 +790,13 @@ class DashboardRenderer(
                 baselines[i] = z[i].top + (z[i].height() + blockH * s) / 2f
                 labelBaselines[i] = baselines[i] - cap * s - LABEL_GAP * s
             }
-            val consAnchor = z[2].centerX() - need[2] * s / 2f
-            val rangeAnchor = z[3].centerX() - need[3] * s / 2f
-            anchors = floatArrayOf(
-                z[0].centerX() + need[0] * s / 2f,
-                z[1].centerX() + need[1] * s / 2f,
-                consAnchor,
-                rangeAnchor,
-            )
-            iconX = floatArrayOf(
-                z[0].centerX() - need[0] * s / 2f,
-                consAnchor + (consW + ICON_GAP) * s,
-                rangeAnchor + (rangeW + ICON_GAP) * s,
-            )
+            // Etiqueta, valor e icono se centran en su zona frame a frame, con el
+            // ancho real de cada dato (drawBottomPlate): aquí no hay anclajes fijos.
+            anchors = FloatArray(4)
+            iconX = FloatArray(3)
             dividerX = floatArrayOf(0f, 0f) // los separadores ya están en la placa
+            // Ancho útil del dato en su zona (sin el icono): se encoge si no cabe.
+            slotW = FloatArray(4) { i -> z[i].width() - 2f * g.zonePad - if (i == 1) 0f else withIcon * s }
         } else {
             // Dos datos por lado repartidos a lo ancho, con el mismo espacio
             // libre fuera, entre ambos (separador) y junto a la muesca. Hueco
@@ -825,12 +832,13 @@ class DashboardRenderer(
             anchors = floatArrayOf(ignAnchor, lambdaAnchor, consAnchor, rangeAnchor)
             iconX = floatArrayOf(sparkX, dropX, pumpX)
             dividerX = floatArrayOf(divLeft, divRight)
+            slotW = floatArrayOf(ignW * s, lambdaW * s, consW * s, rangeW * s)
         }
 
         return PanelLayout(
-            valueSize = valueSize,
-            unitSize = unitSize,
-            labelSize = labelSize,
+            valueSize = cellValueSize,
+            unitSize = cellValueSize * ty.unitScale,
+            labelSize = cellLabelSize,
             iconSize = iconSize,
             valueBaseline = valueBaseline,
             labelBaseline = labelBaseline,
@@ -840,10 +848,11 @@ class DashboardRenderer(
             bottomUnitSize = unitSize * s,
             bottomLabelSize = labelSize * s,
             bottomIconSize = iconSize * s,
+            bottomIconGap = ICON_GAP * s,
             bottomBaseline = baselines,
             bottomLabelBaseline = labelBaselines,
             bottomAnchor = anchors,
-            bottomSlotW = floatArrayOf(ignW * s, lambdaW * s, consW * s, rangeW * s),
+            bottomSlotW = slotW,
             bottomIconX = iconX,
             bottomDividerX = dividerX,
         )
@@ -1267,7 +1276,8 @@ class DashboardRenderer(
         // Números 0 a 7: blancos y, en la zona roja, rojos.
         val num = textPaint(tfBold, WHITE).apply {
             textAlign = Paint.Align.CENTER
-            textSize = sTheme.typography.scaleNumberSize
+            // Con la placa, algo más pequeños (scaleNumberScale) para que quepan entre las marcas y el cajetín.
+            textSize = sTheme.typography.scaleNumberSize * (if (g.plateMode) sTheme.plate.scaleNumberScale else 1f)
         }
         // Justo por dentro de las marcas, según el tamaño de los números.
         val rr = if (g.scaleRadius.isNaN()) g.gInner - 16f - num.textSize * 0.5f else g.scaleRadius
@@ -1396,6 +1406,12 @@ class DashboardRenderer(
      */
     private fun drawBottomContent(c: Canvas, g: Geometry) {
         val l = lay ?: return
+        // Con la placa, etiquetas e iconos van con su valor en la capa dinámica (drawBottomPlate).
+        if (!g.plateMode) drawBottomLabelsAndIcons(c, l)
+        drawLogo(c, g)
+    }
+
+    private fun drawBottomLabelsAndIcons(c: Canvas, l: PanelLayout) {
         val label = textPaint(tfLabel, sTheme.typography.labelColor).apply {
             textSize = l.bottomLabelSize
             letterSpacing = sTheme.detail.labelTracking
@@ -1412,7 +1428,9 @@ class DashboardRenderer(
         DashboardIcons.draw(c, Icon.SPARK_PLUG, l.bottomIconX[0], l.bottomBaseline[0] - size, size, Color.rgb(200, 200, 206), glow = false, weight = ICON_WEIGHT)
         DashboardIcons.draw(c, Icon.FUEL_DROP, l.bottomIconX[1], l.bottomBaseline[2] - size, size, Color.rgb(226, 226, 230), glow = false, weight = ICON_WEIGHT)
         DashboardIcons.draw(c, Icon.FUEL_PUMP, l.bottomIconX[2], l.bottomBaseline[3] - size, size, Color.rgb(226, 226, 230), glow = false, weight = ICON_WEIGHT)
+    }
 
+    private fun drawLogo(c: Canvas, g: Geometry) {
         // Logo (solo el emblema, sin el texto de debajo), encajado y centrado en su zona.
         logo?.let { bmp ->
             val src = Rect(
@@ -1758,23 +1776,28 @@ class DashboardRenderer(
     private fun drawBottom(c: Canvas, g: Geometry, s: TelemetrySnapshot) {
         val l = lay ?: return
         DashFormat.int(s.ignitionTiming, buf)
-        bottomValue(c, l, buf, "°", 0, alignRight = true, grey = s.ignitionTiming.isNaN(), unitInline = true)
+        bottomValue(c, g, l, buf, "°", 0, LABEL_IGN, alignRight = true, grey = s.ignitionTiming.isNaN(), unitInline = true)
         // Lambda ≥ 1.5 no se da en combustión de gasolina: es corte de inyección.
         val cut = !s.lambda.isNaN() && s.lambda >= LAMBDA_FUEL_CUT
         if (cut) buf.clear().append("CUT") else DashFormat.twoDecimals(s.lambda, buf)
-        bottomValue(c, l, buf, "", 1, alignRight = true, grey = s.lambda.isNaN() || cut)
+        bottomValue(c, g, l, buf, "", 1, LABEL_LAMBDA, alignRight = true, grey = s.lambda.isNaN() || cut)
         DashFormat.oneDecimal(s.fuelConsumption, buf)
-        bottomValue(c, l, buf, "L/100km", 2, alignRight = false, grey = s.fuelConsumption.isNaN())
+        bottomValue(c, g, l, buf, "L/100km", 2, LABEL_CONS, alignRight = false, grey = s.fuelConsumption.isNaN())
         DashFormat.int(s.rangeKm, buf)
-        bottomValue(c, l, buf, "km", 3, alignRight = false, grey = s.rangeKm.isNaN())
+        bottomValue(c, g, l, buf, "km", 3, LABEL_RANGE, alignRight = false, grey = s.rangeKm.isNaN())
     }
 
-    /** Valor [slot] de la franja inferior; se encoge si no cabe en su hueco (p. ej. 4 cifras de autonomía). */
+    /**
+     * Valor [slot] de la franja inferior; se encoge si no cabe en su hueco (p.
+     * ej. 4 cifras de autonomía). En procedural va en su anclaje fijo (la
+     * etiqueta y el icono están en la capa estática). Con la placa, el bloque
+     * etiqueta + valor y su icono se centran en su zona con el ancho real del
+     * dato, por eso se dibujan aquí, frame a frame.
+     */
     private fun bottomValue(
-        c: Canvas, l: PanelLayout, text: TextBuf, unit: String, slot: Int,
+        c: Canvas, g: Geometry, l: PanelLayout, text: TextBuf, unit: String, slot: Int, label: String,
         alignRight: Boolean, grey: Boolean, unitInline: Boolean = false,
     ) {
-        val anchor = l.bottomAnchor[slot]
         numberPaint.color = if (grey) NO_DATA_GRAY else WHITE
         numberPaint.textSize = l.bottomValueSize
         unitPaint.textSize = l.bottomUnitSize
@@ -1794,11 +1817,45 @@ class DashboardRenderer(
             valueW *= k
             unitW *= k
         }
-        val x0 = if (alignRight) anchor - valueW - unitW else anchor
-        drawNumber(c, text, x0, l.bottomBaseline[slot], numberPaint, Paint.Align.LEFT)
+        val totalW = valueW + unitW
+        val baseline = l.bottomBaseline[slot]
+
+        // Borde del bloque al que se alinean etiqueta y valor (derecho en la
+        // franja izquierda, izquierdo en la derecha).
+        val edge: Float
+        if (g.plateMode) {
+            labelPaint.textSize = l.bottomLabelSize
+            labelPaint.letterSpacing = sTheme.detail.labelTracking
+            labelPaint.color = sTheme.typography.labelColor
+            val blockW = max(labelPaint.measureText(label), totalW)
+            // Icono en el lado exterior: bujía a la izquierda; gota y surtidor a la derecha.
+            val icon = when (slot) {
+                0 -> Icon.SPARK_PLUG
+                2 -> Icon.FUEL_DROP
+                3 -> Icon.FUEL_PUMP
+                else -> null
+            }
+            val iconW = if (icon == null) 0f else l.bottomIconSize + l.bottomIconGap
+            val left = g.bottomZones[slot].centerX() - (blockW + iconW) / 2f
+            val blockLeft = if (slot == 0) left + iconW else left
+            edge = if (alignRight) blockLeft + blockW else blockLeft
+            labelPaint.textAlign = if (alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
+            c.drawText(label, edge, l.bottomLabelBaseline[slot], labelPaint)
+            if (icon != null) {
+                val size = l.bottomIconSize
+                val iconX = if (slot == 0) left else blockLeft + blockW + l.bottomIconGap
+                val iconColor = if (slot == 0) Color.rgb(200, 200, 206) else Color.rgb(226, 226, 230)
+                DashboardIcons.draw(c, icon, iconX, baseline - size, size, iconColor, glow = false, weight = ICON_WEIGHT)
+            }
+        } else {
+            edge = l.bottomAnchor[slot]
+        }
+
+        val x0 = if (alignRight) edge - totalW else edge
+        drawNumber(c, text, x0, baseline, numberPaint, Paint.Align.LEFT)
         if (showUnit) {
             numberPaint.textAlign = Paint.Align.LEFT
-            c.drawText(unit, x0 + valueW + gap, l.bottomBaseline[slot], unitP)
+            c.drawText(unit, x0 + valueW + gap, baseline, unitP)
         }
     }
 
