@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.util.Log
 import java.io.File
+import kotlinx.coroutines.flow.MutableStateFlow
 
 /**
  * Depuración: dibuja un frame con datos simulados en un bitmap de 2400×1080
@@ -12,7 +13,11 @@ import java.io.File
  * `docs/design/referencia.webp` sin pasar por el coche.
  *
  * Guarda en `getExternalFilesDir(null)`:
- * - `debug_frame.png`: el frame completo.
+ * - `debug_frame.png`: el frame completo, con el tema actual (por defecto, la placa).
+ * - `debug_frame_placa_A.png` / `debug_frame_placa_B.png`: la placa con el arco
+ *   en el surco (A) o iluminando la banda metálica (B).
+ * - `debug_frame_calibracion.png`: con los contornos del modo calibración.
+ * - `debug_frame_procedural.png`: el diseño dibujado por código, para comparar.
  * - `debug_bloom.png`: solo la capa de bloom (1/4 de resolución), para
  *   comprobar que los brillos caen donde deben.
  *
@@ -83,13 +88,35 @@ object DebugFrameExporter {
     fun export(context: Context): File? {
         val dir = context.getExternalFilesDir(null) ?: return null
         val logo = DashboardRenderer.loadLogo(context.resources)
+        // Una sola copia de la placa (10 MB) para todos los renderers.
+        val plate = DashboardRenderer.loadPlate(context.resources)
+        fun renderer(
+            theme: DashTheme? = null,
+            calibration: Boolean = false,
+            typefaces: DashTypefaces = DashTypefaces.load(context.resources),
+        ) = DashboardRenderer(
+            logo, debugOverlay = false,
+            themeSource = theme?.let { MutableStateFlow(it) } ?: ThemeStore.theme,
+            typefaces = typefaces, plate = plate,
+            calibrationOverlay = MutableStateFlow(calibration),
+        )
+        val base = ThemeStore.theme.value
+        fun withPlate(usePlate: Int, arcVariant: Int) =
+            base.copy(plate = base.plate.copy(usePlate = usePlate, arcVariant = arcVariant))
 
         // En vivo (sin la franja SIMULACIÓN) y sin chivato de debug, como se vería en el coche.
         val out = File(dir, "debug_frame.png")
-        val reference = DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
+        val reference = renderer()
         val frame = render(reference, referenceSnapshot())
         save(frame, out)
         reference.lastBloom?.let { save(it, File(dir, "debug_bloom.png")) }
+
+        // Placa con las dos variantes del arco, modo calibración y, para
+        // comparar, el diseño procedural.
+        save(render(renderer(withPlate(1, 0)), referenceSnapshot()), File(dir, "debug_frame_placa_A.png"))
+        save(render(renderer(withPlate(1, 1)), referenceSnapshot()), File(dir, "debug_frame_placa_B.png"))
+        save(render(renderer(calibration = true), referenceSnapshot()), File(dir, "debug_frame_calibracion.png"))
+        save(render(renderer(withPlate(0, base.plate.arcVariant)), referenceSnapshot()), File(dir, "debug_frame_procedural.png"))
 
         // Recortes a tamaño real (1:1) para revisar el detalle fino: un panel
         // lateral con su placa y el bisel superior del cuentavueltas.
@@ -97,11 +124,11 @@ object DebugFrameExporter {
             save(Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]), File(dir, "debug_crop_$name.png"))
         }
 
-        save(render(DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources)), DashboardSimulator.at(SIM_TICK)), File(dir, "debug_frame_sim.png"))
+        save(render(renderer(), DashboardSimulator.at(SIM_TICK)), File(dir, "debug_frame_sim.png"))
 
         // Prueba de cifras: 4 frames seguidos de la simulación rápida, a la
         // mitad de tamaño y apilados, para ver que los números no se mueven.
-        val digits = DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
+        val digits = renderer()
         val strip = Bitmap.createBitmap(WIDTH / 2, HEIGHT / 2 * DIGIT_FRAMES, Bitmap.Config.ARGB_8888)
         val stripCanvas = Canvas(strip)
         for (k in 0 until DIGIT_FRAMES) {
@@ -124,7 +151,7 @@ object DebugFrameExporter {
             if (!number.exists() || !label.exists()) continue
             val typefaces = DashTypefaces.fromFiles(number, axes.first, label, axes.second)
             save(
-                render(DashboardRenderer(logo, debugOverlay = false, typefaces = typefaces), referenceSnapshot()),
+                render(renderer(typefaces = typefaces), referenceSnapshot()),
                 File(dir, "debug_font_$name.png"),
             )
         }

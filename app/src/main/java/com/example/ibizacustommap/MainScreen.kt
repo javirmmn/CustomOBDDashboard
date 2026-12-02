@@ -39,6 +39,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
         DashboardRenderer.loadLogo(carContext.resources),
         metricsSink = DashDebug.carMetrics,
         typefaces = DashTypefaces.load(carContext.resources),
+        plate = DashboardRenderer.loadPlate(carContext.resources),
     )
 
     // Fuente de datos. Se cambian solo desde el hilo principal; el hilo de

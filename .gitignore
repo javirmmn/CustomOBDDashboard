@@ -34,3 +34,6 @@ google-services.json
 
 # Capturas de trabajo del diseño (se regeneran con DebugFrameExporter)
 docs/design/capturas/
+
+# Frames de depuración sacados del emulador (debug_*.png)
+docs/design/debug/

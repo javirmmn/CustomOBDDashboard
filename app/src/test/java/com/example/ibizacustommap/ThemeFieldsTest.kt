@@ -21,8 +21,8 @@ class ThemeFieldsTest {
     fun todosLosParametrosEstanEnElRegistroUnaVez() {
         val keys = ThemeFields.all.map { it.key }
         assertEquals(keys.size, keys.toSet().size)
-        // 5 bloom + 7 neón + 8 paneles + 4 fondo + 11 arco + 4 marcha + 7 tipografía + 4 composición + 13 luz + 10 detalle.
-        assertEquals(73, keys.size)
+        // 5 bloom + 7 neón + 8 paneles + 4 fondo + 11 arco + 4 marcha + 7 tipografía + 4 composición + 13 luz + 10 detalle + 14 placa + 60 zonas.
+        assertEquals(147, keys.size)
     }
 
     @Test

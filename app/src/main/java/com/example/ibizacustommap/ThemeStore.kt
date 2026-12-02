@@ -28,6 +28,9 @@ object DashDebug {
      */
     val fastSimulation = MutableStateFlow(false)
 
+    /** Modo calibración de la placa: contornos de las zonas y del arco encima del salpicadero. */
+    val plateCalibration = MutableStateFlow(false)
+
     /** Métricas del salpicadero de Android Auto (≈1 por segundo), para verlas en la pantalla de ajuste. */
     val carMetrics = MutableStateFlow<MetricsSummary?>(null)
 }

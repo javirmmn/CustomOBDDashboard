@@ -134,7 +134,10 @@ private fun rememberPreview(animate: Boolean): PreviewState {
     val animateNow by rememberUpdatedState(animate)
     LaunchedEffect(Unit) {
         withContext(Dispatchers.Default) {
-            val renderer = DashboardRenderer(DashboardRenderer.loadLogo(context.resources), debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
+            val renderer = DashboardRenderer(
+                DashboardRenderer.loadLogo(context.resources), debugOverlay = false,
+                typefaces = DashTypefaces.load(context.resources), plate = DashboardRenderer.loadPlate(context.resources),
+            )
             val bitmaps = Array(2) { Bitmap.createBitmap(PREVIEW_W, PREVIEW_H, Bitmap.Config.ARGB_8888) }
             val canvases = Array(2) { Canvas(bitmaps[it]) }
             val reference = DebugFrameExporter.referenceSnapshot()
@@ -166,6 +169,7 @@ private fun TunerScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val theme by ThemeStore.theme.collectAsState()
+    val calibration by DashDebug.plateCalibration.collectAsState()
     val carMetrics by DashDebug.carMetrics.collectAsState()
     val overlay by DashDebug.showMetricsOverlay.collectAsState()
     val fastValues by DashDebug.fastSimulation.collectAsState()
@@ -213,6 +217,8 @@ private fun TunerScreen() {
                 ToggleRow("Animar (datos simulados)", animate) { animate = it }
                 // También vale en Android Auto con "Simulación en el coche" activada.
                 ToggleRow("Valores rápidos (prueba de cifras)", fastValues) { DashDebug.fastSimulation.value = it }
+                // Contornos de zonas y arco para cuadrarlos con la placa (también en Android Auto).
+                ToggleRow("Modo calibración de la placa", calibration) { DashDebug.plateCalibration.value = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
