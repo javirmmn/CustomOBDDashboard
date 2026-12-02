@@ -179,6 +179,8 @@ class DashboardRenderer(
     private var shaderGeo: Geometry? = null
     private var silver: Shader? = null
     private var redActive: Shader? = null
+    /** Placa: degradado de colores del tramo encendido (null = plateado + rojo). */
+    private var rpmGradient: Shader? = null
     private var gearHaloColor = 0
 
     /** Lienzo de la capa emisiva estática (1/4); solo mientras se construye la capa estática. */
@@ -379,6 +381,28 @@ class DashboardRenderer(
             intArrayOf(scaleRgb(t.arc.redInnerColor, gain), scaleRgb(t.arc.redInnerColor, gain), scaleRgb(t.arc.redOuterColor, gain)),
             floatArrayOf(0f, g.gInner / g.gOuter, 1f), Shader.TileMode.CLAMP,
         )
+        // Placa (A y B): degradado por posición con los colores de los LEDs del
+        // primer diseño: blanco que se calienta, naranja y rojo al llegar a la zona roja.
+        val p = t.plate
+        rpmGradient = if (g.plateMode && p.rpmGradient == 1) {
+            fun at(rpm: Float) = g.sweepFor(rpm) / 360f
+            val red = scaleRgb(p.rpmRedColor, gain)
+            SweepGradient(
+                0f, 0f,
+                intArrayOf(
+                    scaleRgb(p.rpmWhiteColor, gain), scaleRgb(p.rpmWarmColor, gain),
+                    scaleRgb(p.rpmOrangeColor, gain), red, red, red,
+                ),
+                floatArrayOf(
+                    0f, at(p.rpmWarmAt),
+                    at(max(p.rpmWarmAt, p.rpmOrangeAt)),
+                    at(max(max(p.rpmWarmAt, p.rpmOrangeAt), RpmScale.RED_RPM)),
+                    g.scaleEnd, 1f,
+                ),
+            ).apply { setLocalMatrix(g.fromZero) }
+        } else {
+            null
+        }
         setAdditive(arcPaint, g.arcOnBand)
         val c = t.gear.haloColor
         val k = t.gear.haloIntensity
@@ -1530,22 +1554,29 @@ class DashboardRenderer(
         val arcTheme = dTheme.arc
 
         arcRect.set(-g.gR, -g.gR, g.gR, g.gR)
-        val silverSweep = g.sweepFor(min(v, RpmScale.RED_RPM))
-
-        // Tramo encendido: degradado plateado.
+        val gradient = rpmGradient
         arcPaint.color = Color.WHITE // opaco: el alfa del color se aplica también al degradado
-        arcPaint.shader = silver
         arcPaint.strokeWidth = g.band
-        bandArc(c, g, g.startDeg, silverSweep, arcPaint)
+        if (gradient != null) {
+            // Tramo encendido de un solo trazo: los colores avanzan con las vueltas.
+            arcPaint.shader = gradient
+            bandArc(c, g, g.startDeg, g.sweepFor(v), arcPaint)
+        } else {
+            // Tramo encendido: degradado plateado.
+            arcPaint.shader = silver
+            bandArc(c, g, g.startDeg, g.sweepFor(min(v, RpmScale.RED_RPM)), arcPaint)
+        }
         arcPaint.shader = null
 
-        // Zona roja encendida: degradado radial y halo.
+        // Zona roja encendida: degradado radial (sin el degradado de colores) y halo.
         if (RpmScale.isRed(v)) {
             val start = g.angleFor(RpmScale.RED_RPM)
             val sweep = g.sweepFor(v) - g.sweepFor(RpmScale.RED_RPM)
-            arcPaint.shader = redActive
-            bandArc(c, g, start, sweep, arcPaint)
-            arcPaint.shader = null
+            if (gradient == null) {
+                arcPaint.shader = redActive
+                bandArc(c, g, start, sweep, arcPaint)
+                arcPaint.shader = null
+            }
             glow?.let {
                 glowStroke.color = arcTheme.redOuterColor
                 glowStroke.strokeWidth = g.band + 6f

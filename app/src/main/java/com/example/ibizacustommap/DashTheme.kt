@@ -146,6 +146,13 @@ data class PlateTheme(
     val cellTextPad: Float = 64.0f,
     val cellTextScale: Float = 0.88f,
     val scaleNumberScale: Float = 0.85f,
+    val rpmGradient: Int = 1,
+    val rpmWhiteColor: Int = 0xFFFFFFFF.toInt(),
+    val rpmWarmColor: Int = 0xFFFFBF9F.toInt(),
+    val rpmOrangeColor: Int = 0xFFFF7800.toInt(),
+    val rpmRedColor: Int = 0xFFFF3232.toInt(),
+    val rpmWarmAt: Float = 4000.0f,
+    val rpmOrangeAt: Float = 4500.0f,
 )
 
 data class PlateZonesTheme(
