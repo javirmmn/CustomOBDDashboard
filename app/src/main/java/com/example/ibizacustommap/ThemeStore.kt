@@ -22,6 +22,12 @@ object DashDebug {
     /** Muestra las métricas de rendimiento encima del salpicadero de Android Auto. */
     val showMetricsOverlay = MutableStateFlow(false)
 
+    /**
+     * Simulación de valores rápidos (prueba de cifras de ancho fijo): sustituye
+     * a la simulación normal en el coche y en las vistas previas.
+     */
+    val fastSimulation = MutableStateFlow(false)
+
     /** Métricas del salpicadero de Android Auto (≈1 por segundo), para verlas en la pantalla de ajuste. */
     val carMetrics = MutableStateFlow<MetricsSummary?>(null)
 }

@@ -20,6 +20,40 @@ object DashboardSimulator {
     /** Velocidad a la que se sube de marcha: justo antes del corte, para que se vea la zona roja. */
     private val UPSHIFT_KMH = floatArrayOf(50f, 97f, 148f, 205f)
 
+    /**
+     * Prueba de cifras: valores que cambian bruscamente en cada frame,
+     * recorriendo todos los dígitos (1, 2, 3 y 4 cifras, negativos, decimales,
+     * "--" de vez en cuando). Sirve para ver que los números no se desplazan.
+     */
+    fun fast(tick: Float): TelemetrySnapshot {
+        val n = (tick * 20f).toInt() // un paso distinto por frame
+        fun cycle(step: Int, range: Int) = ((n * step) % range + range) % range
+        val speed = cycle(37, 200).toFloat()
+        val gearIndex = UPSHIFT_KMH.indexOfFirst { speed < it }.let { if (it < 0) 4 else it }
+        return TelemetrySnapshot(
+            speedKmh = speed,
+            gearDisplay = if (n % 9 == 0) DashFormat.NO_DATA else (gearIndex + 1).toString(),
+            rpm = 800f + cycle(613, 6000),
+            oilTemp = cycle(23, 125).toFloat(),
+            oilTempFromCoolant = true,
+            turboPressure = -1f + cycle(7, 26) / 10f,
+            intakeTemp = cycle(11, 90).toFloat() - 10f,
+            throttlePercent = cycle(29, 101).toFloat(),
+            throttleIsPedal = true,
+            lambda = if (n % 7 == 0) 2f else 0.7f + cycle(3, 60) / 100f,
+            engineLoad = cycle(17, 101).toFloat(),
+            gForce = cycle(5, 19) / 10f,
+            ignitionTiming = cycle(13, 56).toFloat() - 15f,
+            debugRawResponse = "FAST",
+            debugGearRatio = Float.NaN,
+            link = LinkState.SIMULATION,
+            gForcePeak = 1.8f,
+            ambientTemp = if (n % 11 == 0) Float.NaN else cycle(19, 450) / 10f - 5f,
+            fuelConsumption = cycle(31, 250) / 10f,
+            rangeKm = cycle(887, 1200).toFloat(),
+        )
+    }
+
     fun at(tick: Float): TelemetrySnapshot {
         val waveSlow = ((sin(tick.toDouble() * 0.5) + 1.0) / 2.0).toFloat()
         val waveFast = ((sin(tick.toDouble() * 1.5) + 1.0) / 2.0).toFloat()

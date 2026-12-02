@@ -25,6 +25,7 @@ object DebugFrameExporter {
     const val HEIGHT = 1080
 
     private const val TAG = "DebugFrame"
+    private const val DIGIT_FRAMES = 4
 
     /**
      * Los mismos valores que la imagen de referencia, para compararlas 1:1.
@@ -84,6 +85,21 @@ object DebugFrameExporter {
         reference.lastBloom?.let { save(it, File(dir, "debug_bloom.png")) }
 
         save(render(DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources)), DashboardSimulator.at(SIM_TICK)), File(dir, "debug_frame_sim.png"))
+
+        // Prueba de cifras: 4 frames seguidos de la simulación rápida, a la
+        // mitad de tamaño y apilados, para ver que los números no se mueven.
+        val digits = DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
+        val strip = Bitmap.createBitmap(WIDTH / 2, HEIGHT / 2 * DIGIT_FRAMES, Bitmap.Config.ARGB_8888)
+        val stripCanvas = Canvas(strip)
+        for (k in 0 until DIGIT_FRAMES) {
+            val frame = render(digits, DashboardSimulator.fast(k * 0.05f))
+            stripCanvas.drawBitmap(
+                frame, null,
+                android.graphics.RectF(0f, (HEIGHT / 2 * k).toFloat(), (WIDTH / 2).toFloat(), (HEIGHT / 2 * (k + 1)).toFloat()),
+                android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG),
+            )
+        }
+        save(strip, File(dir, "debug_digits.png"))
 
         // Candidatas de fuente (solo si se han copiado al almacenamiento interno,
         // files/fonts/<nombre>/, p. ej. con `adb shell run-as`): un frame

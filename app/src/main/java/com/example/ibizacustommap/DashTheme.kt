@@ -74,17 +74,18 @@ data class GearTheme(
 
 data class TypographyTheme(
     val valueRatio: Float = 0.285f,
-    val labelRatio: Float = 0.2f,
+    val labelScale: Float = 0.4f,
     val unitRatio: Float = 0.17f,
-    val labelColor: Int = 0xFFA0A0A8.toInt(),
+    val labelColor: Int = 0xFF8E8E96.toInt(),
     val speedSize: Float = 37.5f,
     val topSize: Float = 18.0f,
     val scaleNumberSize: Float = 23.0f,
+    val gaugeLabelScale: Float = 0.5f,
 )
 
 data class LayoutTheme(
     val columnMin: Float = 230.1135f,
     val columnMax: Float = 334.03607f,
     val gaugeHeightShare: Float = 0.9082585f,
-    val iconScale: Float = 0.72f,
+    val iconScale: Float = 1.0f,
 )

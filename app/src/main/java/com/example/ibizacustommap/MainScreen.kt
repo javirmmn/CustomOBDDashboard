@@ -205,7 +205,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
     /** Lo que hay que pintar ahora. Hilo de render. */
     private fun currentSnapshot(): TelemetrySnapshot =
         if (simulation) {
-            DashboardSimulator.at(simulationTick)
+            if (DashDebug.fastSimulation.value) DashboardSimulator.fast(simulationTick) else DashboardSimulator.at(simulationTick)
         } else {
             (poller?.snapshot ?: TelemetrySnapshot.empty(LinkState.SEARCHING))
                 .copy(gForce = gForceSensor.currentG, gForcePeak = gForceSensor.peakG)

@@ -91,17 +91,18 @@ object ThemeFields {
         color(GEAR, "haloColor", false, { it.gear.haloColor }) { t, v -> t.copy(gear = t.gear.copy(haloColor = v)) },
 
         float(TYPOGRAPHY, "valueRatio", 0.2f, 0.6f, true, { it.typography.valueRatio }) { t, v -> t.copy(typography = t.typography.copy(valueRatio = v)) },
-        float(TYPOGRAPHY, "labelRatio", 0.08f, 0.3f, true, { it.typography.labelRatio }) { t, v -> t.copy(typography = t.typography.copy(labelRatio = v)) },
+        float(TYPOGRAPHY, "labelScale", 0.2f, 1f, true, { it.typography.labelScale }) { t, v -> t.copy(typography = t.typography.copy(labelScale = v)) },
         float(TYPOGRAPHY, "unitRatio", 0.08f, 0.3f, true, { it.typography.unitRatio }) { t, v -> t.copy(typography = t.typography.copy(unitRatio = v)) },
         color(TYPOGRAPHY, "labelColor", true, { it.typography.labelColor }) { t, v -> t.copy(typography = t.typography.copy(labelColor = v)) },
         float(TYPOGRAPHY, "speedSize", 20f, 70f, false, { it.typography.speedSize }) { t, v -> t.copy(typography = t.typography.copy(speedSize = v)) },
         float(TYPOGRAPHY, "topSize", 10f, 40f, false, { it.typography.topSize }) { t, v -> t.copy(typography = t.typography.copy(topSize = v)) },
         float(TYPOGRAPHY, "scaleNumberSize", 12f, 40f, true, { it.typography.scaleNumberSize }) { t, v -> t.copy(typography = t.typography.copy(scaleNumberSize = v)) },
+        float(TYPOGRAPHY, "gaugeLabelScale", 0.3f, 1.2f, true, { it.typography.gaugeLabelScale }) { t, v -> t.copy(typography = t.typography.copy(gaugeLabelScale = v)) },
 
         float(LAYOUT, "columnMin", 120f, 340f, true, { it.layout.columnMin }) { t, v -> t.copy(layout = t.layout.copy(columnMin = v)) },
         float(LAYOUT, "columnMax", 160f, 400f, true, { it.layout.columnMax }) { t, v -> t.copy(layout = t.layout.copy(columnMax = v)) },
         float(LAYOUT, "gaugeHeightShare", 0.6f, 1f, true, { it.layout.gaugeHeightShare }) { t, v -> t.copy(layout = t.layout.copy(gaugeHeightShare = v)) },
-        float(LAYOUT, "iconScale", 0.4f, 1.4f, true, { it.layout.iconScale }) { t, v -> t.copy(layout = t.layout.copy(iconScale = v)) },
+        float(LAYOUT, "iconScale", 0.5f, 2f, true, { it.layout.iconScale }) { t, v -> t.copy(layout = t.layout.copy(iconScale = v)) },
     )
 
     fun fieldsOf(group: ThemeGroup) = all.filter { it.group === group }

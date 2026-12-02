@@ -73,7 +73,9 @@ class DashboardPreviewActivity : ComponentActivity() {
                 }
             }
 
-            val snapshot = remember(tick) { DashboardSimulator.at(tick) }
+            val snapshot = remember(tick) {
+                if (DashDebug.fastSimulation.value) DashboardSimulator.fast(tick) else DashboardSimulator.at(tick)
+            }
             val renderer = remember { DashboardRenderer(DashboardRenderer.loadLogo(resources), typefaces = DashTypefaces.load(resources)) }
 
             Canvas(

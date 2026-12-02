@@ -141,7 +141,11 @@ private fun rememberPreview(animate: Boolean): PreviewState {
             var index = 0
             var tick = 0f
             while (isActive) {
-                val snapshot = if (animateNow) DashboardSimulator.at(tick).also { tick += 0.08f } else reference
+                val snapshot = when {
+                    DashDebug.fastSimulation.value -> DashboardSimulator.fast(tick).also { tick += 0.05f }
+                    animateNow -> DashboardSimulator.at(tick).also { tick += 0.08f }
+                    else -> reference
+                }
                 renderer.draw(canvases[index], PREVIEW_W, PREVIEW_H, snapshot)
                 val image = bitmaps[index].asImageBitmap()
                 val summary = renderer.metrics.summary()
@@ -164,6 +168,7 @@ private fun TunerScreen() {
     val theme by ThemeStore.theme.collectAsState()
     val carMetrics by DashDebug.carMetrics.collectAsState()
     val overlay by DashDebug.showMetricsOverlay.collectAsState()
+    val fastValues by DashDebug.fastSimulation.collectAsState()
 
     var animate by remember { mutableStateOf(false) }
     var onion by remember { mutableStateOf<ImageBitmap?>(null) }
@@ -206,6 +211,8 @@ private fun TunerScreen() {
         ) {
             Section("Vista previa y referencia", initiallyOpen = true) {
                 ToggleRow("Animar (datos simulados)", animate) { animate = it }
+                // También vale en Android Auto con "Simulación en el coche" activada.
+                ToggleRow("Valores rápidos (prueba de cifras)", fastValues) { DashDebug.fastSimulation.value = it }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = {
                         picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

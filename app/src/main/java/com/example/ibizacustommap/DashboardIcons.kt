@@ -26,7 +26,16 @@ internal object DashboardIcons {
     private val path = Path()
     private val oval = RectF()
 
-    /** [weight] es el grosor del trazo en proporción al tamaño del icono. */
+    /**
+     * [weight] es el grosor del trazo en proporción al tamaño del icono.
+     *
+     * Sincronizado: los Paint y el Path de arriba son compartidos, y varios
+     * renderers pueden construir su capa estática a la vez en hilos distintos
+     * (p. ej. la vista previa y el exportador de depuración). Sin esto, uno
+     * le estropea el trazado al otro. Solo se llama al construir la capa
+     * estática, así que el bloqueo no cuesta nada por frame.
+     */
+    @Synchronized
     fun draw(c: Canvas, icon: Icon, x: Float, y: Float, size: Float, color: Int, glow: Boolean = true, weight: Float = 0.07f) {
         val w = size * weight
         stroke.color = color

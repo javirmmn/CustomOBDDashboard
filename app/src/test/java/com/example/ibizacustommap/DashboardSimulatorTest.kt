@@ -40,4 +40,21 @@ class DashboardSimulatorTest {
         assertTrue(!s.gForce.isNaN())
         assertTrue(!s.ignitionTiming.isNaN())
     }
+
+    @Test
+    fun simulacionRapidaCambiaCadaFrameYRecorreCifras() {
+        val frames = (0 until 60).map { DashboardSimulator.fast(it * 0.05f) }
+        // Cambia en cada frame (paso de 0.05, como la vista previa).
+        for (k in 1 until frames.size) assertTrue("frame $k", frames[k].speedKmh != frames[k - 1].speedKmh)
+        // Recorre números de 1, 2 y 3 cifras y negativos.
+        assertTrue(frames.any { it.speedKmh < 10f } && frames.any { it.speedKmh >= 100f })
+        assertTrue(frames.any { it.turboPressure < 0f })
+        assertTrue(frames.any { it.rangeKm >= 1000f })
+        for (s in frames) {
+            assertEquals(LinkState.SIMULATION, s.link)
+            assertTrue("speed=${s.speedKmh}", s.speedKmh in 0f..199f)
+            assertTrue("rpm=${s.rpm}", s.rpm in 0f..RpmScale.MAX_RPM)
+            assertTrue("pedal=${s.throttlePercent}", s.throttlePercent in 0f..100f)
+        }
+    }
 }
