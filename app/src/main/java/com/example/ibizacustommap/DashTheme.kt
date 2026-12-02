@@ -129,6 +129,7 @@ data class PlateTheme(
     val gaugeCy: Float = 518.0f,
     val grooveInner: Float = 317.0f,
     val grooveOuter: Float = 404.0f,
+    val grooveArcWidth: Float = 50.0f,
     val bandInner: Float = 409.0f,
     val bandOuter: Float = 449.0f,
     val squashPx: Float = 42.0f,

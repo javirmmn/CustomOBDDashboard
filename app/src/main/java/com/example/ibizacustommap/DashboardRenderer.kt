@@ -429,15 +429,38 @@ class DashboardRenderer(
         /** Radio medio y ancho del arco activo en unidades locales. */
         val gR: Float
         val band: Float
+
+        /**
+         * Lift (forma de la placa, ver [shrink]) de los bordes interior y
+         * exterior del arco activo. En A el arco mide grooveArcWidth y va
+         * centrado en el surco: sus lifts se interpolan entre los de los dos
+         * bordes del surco, para que siga centrado también donde se cierra.
+         */
+        val liftIn: Float
+        val liftOut: Float
         init {
-            if (plateMode) {
-                val inner = if (arcOnBand) pt.bandInner else pt.grooveInner
-                val outer = max(inner + 1f, if (arcOnBand) pt.bandOuter else pt.grooveOuter)
+            if (plateMode && arcOnBand) {
+                val inner = pt.bandInner
+                val outer = max(inner + 1f, pt.bandOuter)
                 gR = (inner + outer) / 2f / PLATE_LOCAL
                 band = (outer - inner) / PLATE_LOCAL
+                liftIn = pt.bandInnerLift
+                liftOut = pt.bandOuterLift
+            } else if (plateMode) {
+                val gi = pt.grooveInner
+                val go = max(gi + 1f, pt.grooveOuter)
+                val w = pt.grooveArcWidth.coerceIn(1f, go - gi)
+                val mid = (gi + go) / 2f
+                fun liftAt(r: Float) = pt.grooveInnerLift + (pt.grooveOuterLift - pt.grooveInnerLift) * (r - gi) / (go - gi)
+                gR = mid / PLATE_LOCAL
+                band = w / PLATE_LOCAL
+                liftIn = liftAt(mid - w / 2f)
+                liftOut = liftAt(mid + w / 2f)
             } else {
                 gR = G_R
                 band = theme.arc.bandWidth
+                liftIn = 0f
+                liftOut = 0f
             }
         }
         val gInner = gR - band / 2f
@@ -486,10 +509,6 @@ class DashboardRenderer(
          * En procedural squash = 0: círculos.
          */
         val squash = if (plateMode) pt.squashPx / PLATE_LOCAL else 0f
-
-        /** Lift de los bordes interior y exterior del arco activo. */
-        val liftIn = if (arcOnBand) pt.bandInnerLift else pt.grooveInnerLift
-        val liftOut = if (arcOnBand) pt.bandOuterLift else pt.grooveOuterLift
 
         /** Lift de las marcas (siguen el anillo interior) y de los números (A: anillo interior; B: centro del surco). */
         val liftTicks = pt.grooveInnerLift

@@ -138,6 +138,7 @@ object ThemeFields {
         float(PLATE, "gaugeCy", 300f, 700f, true, { it.plate.gaugeCy }) { t, v -> t.copy(plate = t.plate.copy(gaugeCy = v)) },
         float(PLATE, "grooveInner", 200f, 500f, true, { it.plate.grooveInner }) { t, v -> t.copy(plate = t.plate.copy(grooveInner = v)) },
         float(PLATE, "grooveOuter", 200f, 500f, true, { it.plate.grooveOuter }) { t, v -> t.copy(plate = t.plate.copy(grooveOuter = v)) },
+        float(PLATE, "grooveArcWidth", 10f, 120f, true, { it.plate.grooveArcWidth }) { t, v -> t.copy(plate = t.plate.copy(grooveArcWidth = v)) },
         float(PLATE, "bandInner", 250f, 520f, true, { it.plate.bandInner }) { t, v -> t.copy(plate = t.plate.copy(bandInner = v)) },
         float(PLATE, "bandOuter", 250f, 520f, true, { it.plate.bandOuter }) { t, v -> t.copy(plate = t.plate.copy(bandOuter = v)) },
         float(PLATE, "squashPx", 0f, 120f, true, { it.plate.squashPx }) { t, v -> t.copy(plate = t.plate.copy(squashPx = v)) },
