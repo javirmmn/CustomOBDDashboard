@@ -1898,8 +1898,15 @@ class DashboardRenderer(
             val left = g.bottomZones[slot].centerX() - (blockW + iconW) / 2f
             val blockLeft = if (slot == 0) left + iconW else left
             edge = if (alignRight) blockLeft + blockW else blockLeft
-            labelPaint.textAlign = if (alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
-            c.drawText(label, edge, l.bottomLabelBaseline[slot], labelPaint)
+            if (slot == CONS_SLOT) {
+                // EST. CONS. centrada sobre su valor: alineada a la izquierda
+                // quedaba pegada a la esquina superior de la caja.
+                labelPaint.textAlign = Paint.Align.CENTER
+                c.drawText(label, blockLeft + blockW / 2f, l.bottomLabelBaseline[slot], labelPaint)
+            } else {
+                labelPaint.textAlign = if (alignRight) Paint.Align.RIGHT else Paint.Align.LEFT
+                c.drawText(label, edge, l.bottomLabelBaseline[slot], labelPaint)
+            }
             if (icon != null) {
                 val size = l.bottomIconSize
                 val iconX = if (slot == 0) left else blockLeft + blockW + l.bottomIconGap
@@ -2690,6 +2697,8 @@ class DashboardRenderer(
         // Iconos con trazo fino; su alto es el de las cifras del valor (× layout.iconScale).
         private const val ICON_GAP = 10f
         private const val ICON_WEIGHT = 0.07f
+        /** Hueco de la franja inferior del consumo medio (EST. CONS.). */
+        private const val CONS_SLOT = 2
 
         private const val BAR_H = 7f
         private const val BAR_TOP = 74f
