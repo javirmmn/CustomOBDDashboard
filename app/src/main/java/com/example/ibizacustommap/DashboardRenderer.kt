@@ -128,6 +128,7 @@ class DashboardRenderer(
 
     private val arcRect = RectF()
     private val tmpRect = RectF()
+    private val glyphBounds = Rect()
     private val barTmp = RectF()
     private val dstRect = RectF()
     private val fullArea = Rect()
@@ -522,7 +523,10 @@ class DashboardRenderer(
         // izquierda [bujía][IGN TIMING] | [LAMBDA]; derecha [EST. CONS.][gota] | [RANGE][surtidor].
         val num = textPaint(tfBold, WHITE).apply { textSize = valueSize }
         val unit = textPaint(tfLabel, WHITE).apply { textSize = unitSize }
-        val label = textPaint(tfLabel, WHITE).apply { textSize = labelSize }
+        val label = textPaint(tfLabel, WHITE).apply {
+            textSize = labelSize
+            letterSpacing = sTheme.detail.labelTracking
+        }
         val t = TextBuf()
         fun valueW(sample: String, unitText: String, inline: Boolean): Float {
             t.clear().append(sample)
@@ -674,6 +678,7 @@ class DashboardRenderer(
 
         drawCellsStatic(c, g)
         drawBottomStatic(c, g)
+        applyGrain(bmp)
         return bmp
     }
 
@@ -693,11 +698,18 @@ class DashboardRenderer(
         plate(c, chamfer(topL, po, pi), topL, po, pi)
         plate(c, chamfer(topR, pi, po), topR, pi, po)
 
-        // Placas pequeñas entre paneles, en el lado que da al cuentavueltas.
+        // Placas pequeñas entre paneles, en el lado que da al cuentavueltas,
+        // con dos muescas en el centro.
         for (i in 0 until 2) {
             val gy = PANEL_TOP + (i + 1) * PANEL_H + i * PANEL_GAP + PANEL_GAP / 2f
-            plate(c, hexBar(g.leftCells[0].right - 46f, g.leftCells[0].right + 30f, gy, 7f), RectF(), 0f, 0f, bevel = false)
-            plate(c, hexBar(g.rightCells[0].left - 30f, g.rightCells[0].left + 46f, gy, 7f), RectF(), 0f, 0f, bevel = false)
+            val lx0 = g.leftCells[0].right - 46f
+            val lx1 = g.leftCells[0].right + 30f
+            val rx0 = g.rightCells[0].left - 30f
+            val rx1 = g.rightCells[0].left + 46f
+            plate(c, hexBar(lx0, lx1, gy, 7f), RectF(), 0f, 0f, bevel = false)
+            plate(c, hexBar(rx0, rx1, gy, 7f), RectF(), 0f, 0f, bevel = false)
+            barNotches(c, (lx0 + lx1) / 2f, gy, 7f)
+            barNotches(c, (rx0 + rx1) / 2f, gy, 7f)
         }
 
         val bottom = RectF(M - 8f, BOTTOM_TOP - 16f, g.vw - M + 8f, BOTTOM_BOTTOM + 8f)
@@ -709,7 +721,7 @@ class DashboardRenderer(
         c.drawPath(path, fill)
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = onePx
+            strokeWidth = designLine(1f)
             color = Color.rgb(28, 28, 33)
             // Luz cenital: filo claro arriba, oscuro abajo.
             if (bounds.height() > 0f) shader = litGradient(bounds, color, sTheme.light.edgeLift)
@@ -718,8 +730,42 @@ class DashboardRenderer(
         stroke.shader = null
         if (bevel) {
             stroke.color = Color.argb(alpha255(sTheme.panel.plateBevelAlpha), 255, 255, 255)
-            c.drawLine(bounds.left + cutLeft, bounds.top + onePx, bounds.right - cutRight, bounds.top + onePx, stroke)
+            c.drawLine(bounds.left + cutLeft, bounds.top + stroke.strokeWidth, bounds.right - cutRight, bounds.top + stroke.strokeWidth, stroke)
+
+            // Doble línea fina del marco: un segundo contorno paralelo por
+            // fuera, a frameLineOffset (los chaflanes a 45° crecen (2-√2)·d).
+            val d = sTheme.detail
+            if (d.frameLineOffset > 0f && d.frameLineAlpha > 0f) {
+                val o = d.frameLineOffset
+                tmpRect.set(bounds.left - o, bounds.top - o, bounds.right + o, bounds.bottom + o)
+                val grow = o * (2f - SQRT_2)
+                val outer = chamfer(tmpRect, cutLeft + grow, cutRight + grow)
+                val line = Color.argb(alpha255(d.frameLineAlpha), 255, 255, 255)
+                stroke.strokeWidth = designLine(1f)
+                stroke.strokeJoin = Paint.Join.MITER
+                stroke.shader = LinearGradient(
+                    0f, tmpRect.top, 0f, tmpRect.bottom,
+                    line, scaleAlpha(line, 1f - sTheme.light.downShade), Shader.TileMode.CLAMP,
+                )
+                c.drawPath(outer, stroke)
+                stroke.shader = null
+            }
         }
+    }
+
+    /** Dos muescas verticales en el centro de una placa separadora de semialto [half]. */
+    private fun barNotches(c: Canvas, cx: Float, cy: Float, half: Float) {
+        val d = sTheme.detail
+        if (d.notchSize <= 0f) return
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(designLine(2f), 2f)
+            color = Color.BLACK
+        }
+        val h = min(d.notchSize, half * 2f - 4f) / 2f
+        val dx = max(d.notchGap, p.strokeWidth * 2f) / 2f
+        c.drawLine(cx - dx, cy - h, cx - dx, cy + h, p)
+        c.drawLine(cx + dx, cy - h, cx + dx, cy + h, p)
     }
 
     private fun drawTopStatic(c: Canvas, g: Geometry) {
@@ -772,7 +818,7 @@ class DashboardRenderer(
             c.restore()
             val lip = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 style = Paint.Style.STROKE
-                strokeWidth = 1.5f * gaugePx
+                strokeWidth = gaugeLine(1.5f)
                 val lit = lerpColor(sTheme.panel.edgeColor, Color.WHITE, lt.edgeLift * 2f)
                 val mid = sTheme.panel.edgeColor
                 val dark = lerpColor(sTheme.panel.edgeColor, Color.BLACK, lt.downShade)
@@ -810,7 +856,7 @@ class DashboardRenderer(
             intArrayOf(silverMid, lt.bezelDark, silverMid, lerpColor(lt.bezelLight, Color.WHITE, 0.5f), silverMid),
             floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
         )
-        ring.strokeWidth = 1.2f
+        ring.strokeWidth = max(1.2f, gaugeLine(1f))
         arc(c, g.gOuter + 23f, BEZEL_START, BEZEL_SWEEP, ring)
         ring.shader = null
         ring.strokeWidth = 3f
@@ -839,7 +885,7 @@ class DashboardRenderer(
         }
 
         // Anillo interior alrededor de la marcha.
-        ring.strokeWidth = 1.5f
+        ring.strokeWidth = max(1.5f, gaugeLine(1f))
         ring.color = sTheme.panel.edgeColor
         c.drawCircle(0f, 0f, GEAR_RING_R, ring)
 
@@ -877,33 +923,38 @@ class DashboardRenderer(
         // Relieve de la banda: filo exterior claro, filo interior oscuro.
         val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 1.4f * gaugePx
+            strokeWidth = gaugeLine(1.4f)
         }
         edge.color = Color.argb(90, 255, 255, 255)
         arc(c, g.gOuter - 0.7f, RpmScale.START_DEG, RpmScale.SWEEP_DEG, edge)
         edge.color = Color.argb(220, 0, 0, 0)
         arc(c, g.gInner + 0.7f, RpmScale.START_DEG, RpmScale.SWEEP_DEG, edge)
-        edge.color = Color.rgb(58, 58, 62)
-        edge.strokeWidth = 1.2f * gaugePx
+        edge.color = Color.rgb(64, 64, 70)
+        edge.strokeWidth = gaugeLine(1.2f)
         arc(c, g.gInner - 3f, RpmScale.START_DEG, RpmScale.SWEEP_DEG, edge)
 
-        // Separadores negros de 3 px cada 1000 rpm y marcas menores grises finas.
+        // Separadores negros de 3 px cada 1000 rpm y, por dentro de la banda,
+        // marcas cada 250 rpm: largas en los miles, medias en los 500 y
+        // cortas en el resto (todas de al menos minLinePx y bien contrastadas).
+        val detail = sTheme.detail
         val tick = Paint(Paint.ANTI_ALIAS_FLAG)
         var rpm = 0f
         while (rpm <= RpmScale.MAX_RPM + 1f) {
             if (rpm % 1000f == 0f) {
                 if (rpm > 0f && rpm < RpmScale.MAX_RPM) {
                     tick.color = Color.BLACK
-                    tick.strokeWidth = 3f * gaugePx
+                    tick.strokeWidth = gaugeLine(3f)
                     radialLine(c, rpm, g.gInner, g.gOuter, tick)
                 }
                 tick.color = Color.rgb(170, 170, 176)
-                tick.strokeWidth = 2f * gaugePx
+                tick.strokeWidth = gaugeLine(2f)
                 radialLine(c, rpm, g.gInner - 3f, g.gInner - 13f, tick)
             } else {
-                tick.color = Color.rgb(96, 96, 102)
-                tick.strokeWidth = 1.5f * gaugePx
-                radialLine(c, rpm, g.gInner - 3f, g.gInner - 8f, tick)
+                val half = rpm % 500f == 0f
+                tick.color = detail.minorTickColor
+                tick.strokeWidth = gaugeLine(if (half) 2f else 1.5f)
+                val len = if (half) detail.minorTickLength * 1.4f else detail.minorTickLength
+                radialLine(c, rpm, g.gInner - 3f, g.gInner - 3f - len, tick)
             }
             rpm += 250f
         }
@@ -925,15 +976,6 @@ class DashboardRenderer(
                 drawCentered(sg, k.toString(), rr * cos(a).toFloat(), rr * sin(a).toFloat(), num)
             }
         }
-
-        // Rótulos del cuentavueltas, discretos (escala gaugeLabelScale sobre su tamaño base).
-        val k = sTheme.typography.gaugeLabelScale
-        val small = textPaint(tfLabel, sTheme.typography.labelColor).apply { textAlign = Paint.Align.CENTER }
-        small.textSize = RPM_LABEL_SIZE * k
-        drawCentered(c, "RPM x1000", 0f, -86f, small)
-        small.textSize = GEAR_LABEL_SIZE * k
-        small.color = Color.rgb(178, 184, 196)
-        drawCentered(c, "GEAR", 0f, 70f, small)
     }
 
     private fun drawSpeedPanelStatic(c: Canvas) {
@@ -952,19 +994,14 @@ class DashboardRenderer(
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.MITER
-            strokeWidth = 1.5f * gaugePx
+            strokeWidth = gaugeLine(1.5f)
             color = lerpColor(sTheme.panel.edgeColor, Color.WHITE, 0.15f)
         }
         c.drawPath(path, stroke)
         stroke.color = Color.argb(alpha255(sTheme.panel.bevelAlpha), 255, 255, 255)
-        stroke.strokeWidth = gaugePx
-        c.drawLine(-SPEED_TOP_HALF + 3f, SPEED_TOP + gaugePx, SPEED_TOP_HALF - 3f, SPEED_TOP + gaugePx, stroke)
-
-        val unit = textPaint(tfLabel, sTheme.typography.labelColor).apply {
-            textAlign = Paint.Align.CENTER
-            textSize = KMH_LABEL_SIZE * sTheme.typography.gaugeLabelScale
-        }
-        drawCentered(c, "km/h", 0f, SPEED_BOTTOM - 13f, unit)
+        stroke.strokeWidth = gaugeLine(1f)
+        val y = SPEED_TOP + stroke.strokeWidth
+        c.drawLine(-SPEED_TOP_HALF + 3f, y, SPEED_TOP_HALF - 3f, y, stroke)
     }
 
     private fun drawCellsStatic(c: Canvas, g: Geometry) {
@@ -1034,7 +1071,10 @@ class DashboardRenderer(
         // Etiquetas (sobre el valor, alineadas a su anclaje), iconos junto a su
         // bloque y separadores. Izquierda alineada a la derecha; derecha en espejo.
         val l = lay ?: return
-        val label = textPaint(tfLabel, sTheme.typography.labelColor).apply { textSize = l.bottomLabelSize }
+        val label = textPaint(tfLabel, sTheme.typography.labelColor).apply {
+            textSize = l.bottomLabelSize
+            letterSpacing = sTheme.detail.labelTracking
+        }
         label.textAlign = Paint.Align.RIGHT
         c.drawText(LABEL_IGN, l.bottomAnchor[0], l.bottomLabelBaseline, label)
         c.drawText(LABEL_LAMBDA, l.bottomAnchor[1], l.bottomLabelBaseline, label)
@@ -1114,19 +1154,27 @@ class DashboardRenderer(
         // La cifra ocupa heightShare del diámetro del anillo interior que la rodea.
         val gearSize = dTheme.gear.heightShare * 2f * GEAR_RING_R / gearCapRatio
         fit(numberPaint, gear, gearSize, GEAR_RING_R * 1.6f)
+        // Centrada en el interior del cuentavueltas por su silueta real (así
+        // también el "--" queda en el centro).
+        numberPaint.getTextBounds(gear, 0, gear.length, glyphBounds)
+        val gearBaseline = -(glyphBounds.top + glyphBounds.bottom) / 2f
         if (!noGear && glow != null) {
             glowText.textSize = numberPaint.textSize
             glowText.strokeWidth = dTheme.gear.haloRadius
             glowText.color = gearHaloColor
-            drawCentered(glow, gear, 0f, GEAR_Y, glowText)
+            glow.drawText(gear, 0f, gearBaseline, glowText)
         }
-        drawCentered(c, gear, 0f, GEAR_Y, numberPaint)
+        c.drawText(gear, 0f, gearBaseline, numberPaint)
 
-        // Velocidad, en su panel bajo el arco.
+        // Velocidad, centrada en vertical en su cajetín (trapecio) bajo el
+        // arco; tan ancha como permita el trapecio a la altura de sus cifras.
         DashFormat.int(s.speedKmh, buf)
         numberPaint.color = if (s.speedKmh.isNaN()) NO_DATA_GRAY else WHITE
-        fit(numberPaint, buf, dTheme.typography.speedSize, SPEED_TOP_HALF * 2f + 10f)
-        drawCentered(c, buf, 0f, SPEED_TOP + 33f, numberPaint)
+        val speedMid = (SPEED_TOP + SPEED_BOTTOM) / 2f
+        val capTop = speedMid - dTheme.typography.speedSize * gearCapRatio / 2f
+        val halfAtTop = SPEED_TOP_HALF + (SPEED_BOTTOM_HALF - SPEED_TOP_HALF) * (capTop - SPEED_TOP) / (SPEED_BOTTOM - SPEED_TOP)
+        fit(numberPaint, buf, dTheme.typography.speedSize, 2f * halfAtTop - SPEED_SIDE_PAD)
+        drawNumber(c, buf, 0f, speedMid + numberPaint.textSize * gearCapRatio / 2f, numberPaint, Paint.Align.CENTER)
 
         glow?.restore()
         c.restore()
@@ -1318,6 +1366,7 @@ class DashboardRenderer(
         numberPaint.color = color
         fit(numberPaint, text, l.valueSize, avail - unitW)
         labelPaint.color = sTheme.typography.labelColor
+        labelPaint.letterSpacing = sTheme.detail.labelTracking
         fit(labelPaint, label, l.labelSize, avail)
         val valueW = numberWidth(text, numberPaint)
         val baseline = top + l.valueBaseline
@@ -1365,6 +1414,7 @@ class DashboardRenderer(
             buf.append(buf2)
             labelPaint.textSize = l.labelSize
             labelPaint.color = sTheme.typography.labelColor
+            labelPaint.letterSpacing = sTheme.detail.labelTracking
             drawNumber(c, buf, l.cellAnchor[GFORCE_CELL], r.top + PEAK_BASELINE, labelPaint, Paint.Align.LEFT)
         }
     }
@@ -1529,11 +1579,47 @@ class DashboardRenderer(
     // Utilidades
     // ------------------------------------------------------------------
 
+    /**
+     * Separador en diagonal de la franja inferior: dos tramos de neón de
+     * apoyo con un hueco en el centro (muesca) y, en los bordes del hueco,
+     * dos remates cortos grises perpendiculares.
+     */
     private fun slantedDivider(c: Canvas, x: Float) {
+        val d = sTheme.detail
+        val x0 = x + 6f
+        val y0 = BOTTOM_TOP + 18f
+        val x1 = x - 6f
+        val y1 = BOTTOM_BOTTOM - 18f
+        val len = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
+        val ux = (x1 - x0) / len
+        val uy = (y1 - y0) / len
+        val mx = (x0 + x1) / 2f
+        val my = (y0 + y1) / 2f
+        val half = d.notchGap / 2f
+        if (half <= 0f) {
+            neonPath(c, Path().apply { moveTo(x0, y0); lineTo(x1, y1) }, secondary = true)
+            return
+        }
         neonPath(c, Path().apply {
-            moveTo(x + 6f, BOTTOM_TOP + 18f)
-            lineTo(x - 6f, BOTTOM_BOTTOM - 18f)
+            moveTo(x0, y0)
+            lineTo(mx - ux * half, my - uy * half)
+            moveTo(mx + ux * half, my + uy * half)
+            lineTo(x1, y1)
         }, secondary = true)
+        if (d.notchSize > 0f) {
+            val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = designLine(2f)
+                color = sTheme.typography.labelColor
+            }
+            val nx = -uy * d.notchSize / 2f
+            val ny = ux * d.notchSize / 2f
+            for (s in floatArrayOf(-1f, 1f)) {
+                val ex = mx + s * ux * half
+                val ey = my + s * uy * half
+                c.drawLine(ex - nx, ey - ny, ex + nx, ey + ny, p)
+            }
+        }
     }
 
     private fun arc(c: Canvas, radius: Float, start: Float, sweep: Float, p: Paint) {
@@ -1580,7 +1666,7 @@ class DashboardRenderer(
                 style = Paint.Style.STROKE
                 strokeJoin = Paint.Join.MITER
                 strokeMiter = 8f
-                strokeWidth = 2f * (gap + FRAME_EDGE_PX * onePx)
+                strokeWidth = 2f * gap + 2f * designLine(FRAME_EDGE_PX)
                 shader = litGradient(bounds, panel.edgeColor, light.edgeLift * 1.5f)
             }
             c.drawPath(path, frame)
@@ -1597,14 +1683,14 @@ class DashboardRenderer(
         val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.MITER
-            strokeWidth = 1.5f * onePx
+            strokeWidth = designLine(1.5f)
             shader = litGradient(bounds, panel.edgeColor, light.edgeLift)
         }
         c.drawPath(path, stroke)
         stroke.shader = null
-        stroke.strokeWidth = onePx
+        stroke.strokeWidth = designLine(1f)
         stroke.color = Color.argb(alpha255(panel.bevelAlpha), 255, 255, 255)
-        c.drawLine(bounds.left + leftTopCut, bounds.top + onePx, bounds.right - rightTopCut, bounds.top + onePx, stroke)
+        c.drawLine(bounds.left + leftTopCut, bounds.top + stroke.strokeWidth, bounds.right - rightTopCut, bounds.top + stroke.strokeWidth, stroke)
 
         val x = if (outerLeft) bounds.left else bounds.right
         val dir = if (outerLeft) 1f else -1f
@@ -1620,6 +1706,16 @@ class DashboardRenderer(
         if (leftTopCut > 0f) glint(c, bounds.left, bounds.top + leftTopCut, bounds.left + leftTopCut, bounds.top)
         if (rightTopCut > 0f) glint(c, bounds.right - rightTopCut, bounds.top, bounds.right, bounds.top + rightTopCut)
     }
+
+    /**
+     * Grosor de un trazo fino en unidades de diseño: [px] píxeles reales,
+     * nunca menos de detail.minLinePx (lo más fino se lo come la compresión
+     * de vídeo de Android Auto).
+     */
+    private fun designLine(px: Float) = max(px, sTheme.detail.minLinePx) * onePx
+
+    /** Igual que [designLine], en unidades locales del cuentavueltas. */
+    private fun gaugeLine(px: Float) = max(px, sTheme.detail.minLinePx) * gaugePx
 
     /** Degradado vertical para filos: más claro arriba (le da la luz) y más oscuro abajo. */
     private fun litGradient(bounds: RectF, base: Int, lift: Float): Shader = LinearGradient(
@@ -1643,7 +1739,7 @@ class DashboardRenderer(
         val white = Color.argb(alpha255(light.glintAlpha), 255, 255, 255)
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = GLINT_WIDTH_PX * onePx
+            strokeWidth = designLine(GLINT_WIDTH_PX)
             shader = LinearGradient(
                 mx - ux, my - uy, mx + ux, my + uy,
                 intArrayOf(withAlpha(white, 0), white, withAlpha(white, 0)), null, Shader.TileMode.CLAMP,
@@ -1713,6 +1809,34 @@ class DashboardRenderer(
     }
 
     private val carbonTile: Bitmap by lazy { makeCarbonTile() }
+
+    /** Baldosa de ruido monocromo (semilla fija: el grano no cambia entre capas estáticas). */
+    private val grainTile: Bitmap by lazy { makeGrainTile() }
+
+    /**
+     * Grano: ruido monocromo a detail.grainAlpha sobre toda la capa estática,
+     * en píxeles reales de detail.grainSizePx (sin suavizar). Solo al
+     * construir la capa estática, nunca por frame.
+     */
+    private fun applyGrain(bmp: Bitmap) {
+        val d = sTheme.detail
+        if (d.grainAlpha <= 0f) return
+        val size = max(1f, d.grainSizePx.roundToInt().toFloat())
+        val p = Paint().apply {
+            shader = BitmapShader(grainTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT).apply {
+                setLocalMatrix(Matrix().apply { setScale(size, size) })
+            }
+            alpha = alpha255(d.grainAlpha)
+        }
+        Canvas(bmp).drawRect(0f, 0f, bmp.width.toFloat(), bmp.height.toFloat(), p)
+    }
+
+    private fun makeGrainTile(): Bitmap {
+        val n = GRAIN_TILE
+        val rnd = java.util.Random(GRAIN_SEED)
+        val px = IntArray(n * n) { val v = rnd.nextInt(256); Color.rgb(v, v, v) }
+        return Bitmap.createBitmap(px, n, n, Bitmap.Config.ARGB_8888)
+    }
 
     private fun carbonPaint(alpha: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         shader = BitmapShader(carbonTile, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
@@ -1854,12 +1978,18 @@ class DashboardRenderer(
         private const val GAUGE_TOP = 12f
         private const val GAUGE_SIDE_GAP = 12f
         private const val COS_30 = 0.8660254f
+        private const val SQRT_2 = 1.4142135f
+
+        /** Lado de la baldosa de grano (en celdas) y su semilla. */
+        private const val GRAIN_TILE = 128
+        private const val GRAIN_SEED = 20261202L
 
         // Cuentavueltas en coordenadas locales (centro en 0,0, tamaño base).
         private const val G_R = 176f
         private const val BEZEL_START = 120f
         private const val BEZEL_SWEEP = 300f
-        private const val GEAR_Y = -4f
+        /** Margen a cada lado de la velocidad dentro de su cajetín. */
+        private const val SPEED_SIDE_PAD = 12f
 
         /** Radio del anillo interior que rodea la marcha. */
         private const val GEAR_RING_R = G_R - 78f
@@ -1903,7 +2033,7 @@ class DashboardRenderer(
 
         // Luz y capas (grosores en píxeles reales; el resto de valores, en LightTheme).
         private const val FRAME_EDGE_PX = 1.2f
-        private const val GLINT_WIDTH_PX = 1.6f
+        private const val GLINT_WIDTH_PX = 2f
 
         /** Sombra interior de la carcasa del cuentavueltas: desplazamiento hacia abajo y desenfoque (unidades locales). */
         private const val HOUSING_SHADOW_DY = 8f
@@ -1917,10 +2047,6 @@ class DashboardRenderer(
         /** Margen del icono respecto al borde exterior de su panel o franja. */
         private const val OUTER_PAD = 16f
 
-        // Rótulos del cuentavueltas: tamaños base, multiplicados por typography.gaugeLabelScale.
-        private const val RPM_LABEL_SIZE = 16f
-        private const val GEAR_LABEL_SIZE = 24f
-        private const val KMH_LABEL_SIZE = 17f
 
         private val DIGITS = "0123456789".toCharArray()
 

@@ -14,6 +14,7 @@ data class DashTheme(
     val typography: TypographyTheme = TypographyTheme(),
     val layout: LayoutTheme = LayoutTheme(),
     val light: LightTheme = LightTheme(),
+    val detail: DetailTheme = DetailTheme(),
 )
 
 data class BloomTheme(
@@ -78,10 +79,9 @@ data class TypographyTheme(
     val labelScale: Float = 0.35f,
     val unitScale: Float = 0.45f,
     val labelColor: Int = 0xFF8E8E96.toInt(),
-    val speedSize: Float = 48.75f,
+    val speedSize: Float = 58.5f,
     val topSize: Float = 25.2f,
     val scaleNumberSize: Float = 23.0f,
-    val gaugeLabelScale: Float = 0.5f,
 )
 
 data class LayoutTheme(
@@ -105,4 +105,17 @@ data class LightTheme(
     val frameGapPx: Float = 6.0f,
     val housingMargin: Float = 8.0f,
     val housingShadow: Float = 0.85f,
+)
+
+data class DetailTheme(
+    val minLinePx: Float = 2.0f,
+    val minorTickColor: Int = 0xFF84848C.toInt(),
+    val minorTickLength: Float = 7.0f,
+    val frameLineOffset: Float = 4.0f,
+    val frameLineAlpha: Float = 0.3f,
+    val notchGap: Float = 10.0f,
+    val notchSize: Float = 6.0f,
+    val labelTracking: Float = 0.08f,
+    val grainAlpha: Float = 0.03f,
+    val grainSizePx: Float = 2.0f,
 )

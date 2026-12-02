@@ -27,6 +27,12 @@ object DebugFrameExporter {
     private const val TAG = "DebugFrame"
     private const val DIGIT_FRAMES = 4
 
+    /** Recortes 1:1 del frame de 2400×1080: nombre → x, y, ancho, alto (píxeles). */
+    private val CROPS = listOf(
+        "panel" to intArrayOf(0, 130, 740, 260),
+        "bisel" to intArrayOf(680, 0, 1040, 240),
+    )
+
     /**
      * Los mismos valores que la imagen de referencia, para compararlas 1:1.
      * 142 km/h en 4ª son ≈4230 rpm con las relaciones reales de la caja.
@@ -81,8 +87,15 @@ object DebugFrameExporter {
         // En vivo (sin la franja SIMULACIÓN) y sin chivato de debug, como se vería en el coche.
         val out = File(dir, "debug_frame.png")
         val reference = DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources))
-        save(render(reference, referenceSnapshot()), out)
+        val frame = render(reference, referenceSnapshot())
+        save(frame, out)
         reference.lastBloom?.let { save(it, File(dir, "debug_bloom.png")) }
+
+        // Recortes a tamaño real (1:1) para revisar el detalle fino: un panel
+        // lateral con su placa y el bisel superior del cuentavueltas.
+        for ((name, r) in CROPS) {
+            save(Bitmap.createBitmap(frame, r[0], r[1], r[2], r[3]), File(dir, "debug_crop_$name.png"))
+        }
 
         save(render(DashboardRenderer(logo, debugOverlay = false, typefaces = DashTypefaces.load(context.resources)), DashboardSimulator.at(SIM_TICK)), File(dir, "debug_frame_sim.png"))
 

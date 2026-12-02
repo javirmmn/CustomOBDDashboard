@@ -42,8 +42,9 @@ object ThemeFields {
     val TYPOGRAPHY = ThemeGroup("typography", "TypographyTheme", "Tipografía")
     val LAYOUT = ThemeGroup("layout", "LayoutTheme", "Composición")
     val LIGHT = ThemeGroup("light", "LightTheme", "Luz y capas")
+    val DETAIL = ThemeGroup("detail", "DetailTheme", "Detalle y grano")
 
-    val groups = listOf(BLOOM, NEON, PANEL, BACKGROUND, ARC, GEAR, TYPOGRAPHY, LAYOUT, LIGHT)
+    val groups = listOf(BLOOM, NEON, PANEL, BACKGROUND, ARC, GEAR, TYPOGRAPHY, LAYOUT, LIGHT, DETAIL)
 
     val all: List<ThemeField> = listOf(
         float(BLOOM, "threshold", 0f, 1f, false, { it.bloom.threshold }) { t, v -> t.copy(bloom = t.bloom.copy(threshold = v)) },
@@ -95,10 +96,9 @@ object ThemeFields {
         float(TYPOGRAPHY, "labelScale", 0.2f, 1f, true, { it.typography.labelScale }) { t, v -> t.copy(typography = t.typography.copy(labelScale = v)) },
         float(TYPOGRAPHY, "unitScale", 0.2f, 1f, true, { it.typography.unitScale }) { t, v -> t.copy(typography = t.typography.copy(unitScale = v)) },
         color(TYPOGRAPHY, "labelColor", true, { it.typography.labelColor }) { t, v -> t.copy(typography = t.typography.copy(labelColor = v)) },
-        float(TYPOGRAPHY, "speedSize", 20f, 80f, false, { it.typography.speedSize }) { t, v -> t.copy(typography = t.typography.copy(speedSize = v)) },
+        float(TYPOGRAPHY, "speedSize", 20f, 90f, false, { it.typography.speedSize }) { t, v -> t.copy(typography = t.typography.copy(speedSize = v)) },
         float(TYPOGRAPHY, "topSize", 10f, 40f, false, { it.typography.topSize }) { t, v -> t.copy(typography = t.typography.copy(topSize = v)) },
         float(TYPOGRAPHY, "scaleNumberSize", 12f, 40f, true, { it.typography.scaleNumberSize }) { t, v -> t.copy(typography = t.typography.copy(scaleNumberSize = v)) },
-        float(TYPOGRAPHY, "gaugeLabelScale", 0.3f, 1.2f, true, { it.typography.gaugeLabelScale }) { t, v -> t.copy(typography = t.typography.copy(gaugeLabelScale = v)) },
 
         float(LAYOUT, "columnMin", 120f, 340f, true, { it.layout.columnMin }) { t, v -> t.copy(layout = t.layout.copy(columnMin = v)) },
         float(LAYOUT, "columnMax", 160f, 400f, true, { it.layout.columnMax }) { t, v -> t.copy(layout = t.layout.copy(columnMax = v)) },
@@ -118,6 +118,17 @@ object ThemeFields {
         float(LIGHT, "frameGapPx", 0f, 14f, true, { it.light.frameGapPx }) { t, v -> t.copy(light = t.light.copy(frameGapPx = v)) },
         float(LIGHT, "housingMargin", 0f, 30f, true, { it.light.housingMargin }) { t, v -> t.copy(light = t.light.copy(housingMargin = v)) },
         float(LIGHT, "housingShadow", 0f, 1f, true, { it.light.housingShadow }) { t, v -> t.copy(light = t.light.copy(housingShadow = v)) },
+
+        float(DETAIL, "minLinePx", 1f, 4f, true, { it.detail.minLinePx }) { t, v -> t.copy(detail = t.detail.copy(minLinePx = v)) },
+        color(DETAIL, "minorTickColor", true, { it.detail.minorTickColor }) { t, v -> t.copy(detail = t.detail.copy(minorTickColor = v)) },
+        float(DETAIL, "minorTickLength", 2f, 14f, true, { it.detail.minorTickLength }) { t, v -> t.copy(detail = t.detail.copy(minorTickLength = v)) },
+        float(DETAIL, "frameLineOffset", 0f, 12f, true, { it.detail.frameLineOffset }) { t, v -> t.copy(detail = t.detail.copy(frameLineOffset = v)) },
+        float(DETAIL, "frameLineAlpha", 0f, 1f, true, { it.detail.frameLineAlpha }) { t, v -> t.copy(detail = t.detail.copy(frameLineAlpha = v)) },
+        float(DETAIL, "notchGap", 0f, 24f, true, { it.detail.notchGap }) { t, v -> t.copy(detail = t.detail.copy(notchGap = v)) },
+        float(DETAIL, "notchSize", 0f, 14f, true, { it.detail.notchSize }) { t, v -> t.copy(detail = t.detail.copy(notchSize = v)) },
+        float(DETAIL, "labelTracking", 0f, 0.3f, true, { it.detail.labelTracking }) { t, v -> t.copy(detail = t.detail.copy(labelTracking = v)) },
+        float(DETAIL, "grainAlpha", 0f, 0.1f, true, { it.detail.grainAlpha }) { t, v -> t.copy(detail = t.detail.copy(grainAlpha = v)) },
+        float(DETAIL, "grainSizePx", 1f, 4f, true, { it.detail.grainSizePx }) { t, v -> t.copy(detail = t.detail.copy(grainSizePx = v)) },
     )
 
     fun fieldsOf(group: ThemeGroup) = all.filter { it.group === group }
