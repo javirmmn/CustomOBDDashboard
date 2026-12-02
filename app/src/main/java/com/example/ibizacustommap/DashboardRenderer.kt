@@ -658,7 +658,8 @@ class DashboardRenderer(
         /** Alto de referencia de las celdas: en la placa, la media de sus zonas. */
         val panelH = if (plateMode) (leftCells + rightCells).map { it.height() }.average().toFloat() else PANEL_H
         private val cellScale = panelH / PANEL_H
-        val barTop = BAR_TOP * cellScale
+        // En la placa, las barras suben barLift px: más abajo pisan el chaflán inferior del panel.
+        val barTop = BAR_TOP * cellScale - if (plateMode) pt.barLift * designPerPlatePx else 0f
         val barH = BAR_H * cellScale
         /** "PEAK" de la celda de G-Force: en la placa, apoyado en el borde inferior de la barra (no cabe más abajo). */
         val peakBaseline = if (plateMode) barTop + barH else PEAK_BASELINE
@@ -673,10 +674,11 @@ class DashboardRenderer(
             val right = i >= 3
             val barBottom = r.top + barTop + barH
             if (plateMode) {
-                // Por el lado del cuentavueltas los paneles se cierran en chaflán: más margen ahí.
+                // Los paneles se cierran en chaflán por abajo (más por el lado del cuentavueltas): margen a los dos lados.
                 val innerPad = pt.barInnerPad * designPerPlatePx
-                if (right) RectF(r.left + innerPad, r.top + barTop, r.right - zonePad, barBottom)
-                else RectF(r.left + zonePad, r.top + barTop, r.right - innerPad, barBottom)
+                val outerPad = pt.barOuterPad * designPerPlatePx
+                if (right) RectF(r.left + innerPad, r.top + barTop, r.right - outerPad, barBottom)
+                else RectF(r.left + outerPad, r.top + barTop, r.right - innerPad, barBottom)
             } else {
                 // A la altura de la barra, cuánto se mete cada chaflán inferior (más 4 de aire).
                 fun inset(cut: Float) = max(12f, min(cut, PANEL_H / 2f) - (r.bottom - barBottom) + 4f)

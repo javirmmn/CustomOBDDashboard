@@ -165,6 +165,8 @@ object ThemeFields {
         float(PLATE, "rpmGainB", 0f, 1.5f, false, { it.plate.rpmGainB }) { t, v -> t.copy(plate = t.plate.copy(rpmGainB = v)) },
         float(PLATE, "scaleEndInsetDeg", 0f, 20f, true, { it.plate.scaleEndInsetDeg }) { t, v -> t.copy(plate = t.plate.copy(scaleEndInsetDeg = v)) },
         float(PLATE, "barInnerPad", 0f, 160f, true, { it.plate.barInnerPad }) { t, v -> t.copy(plate = t.plate.copy(barInnerPad = v)) },
+        float(PLATE, "barOuterPad", 0f, 160f, true, { it.plate.barOuterPad }) { t, v -> t.copy(plate = t.plate.copy(barOuterPad = v)) },
+        float(PLATE, "barLift", -40f, 60f, true, { it.plate.barLift }) { t, v -> t.copy(plate = t.plate.copy(barLift = v)) },
         float(PLATE, "gearScale", 0.5f, 1.6f, false, { it.plate.gearScale }) { t, v -> t.copy(plate = t.plate.copy(gearScale = v)) },
         float(ZONES, "cell1L", 0f, 1f, true, { it.zones.cell1L }) { t, v -> t.copy(zones = t.zones.copy(cell1L = v)) },
         float(ZONES, "cell1T", 0f, 1f, true, { it.zones.cell1T }) { t, v -> t.copy(zones = t.zones.copy(cell1T = v)) },
