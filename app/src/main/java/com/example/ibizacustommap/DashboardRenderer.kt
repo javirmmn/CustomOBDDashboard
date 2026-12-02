@@ -1315,8 +1315,12 @@ class DashboardRenderer(
         }
         // Justo por dentro de las marcas, según el tamaño de los números.
         val rr = if (g.scaleRadius.isNaN()) g.gInner - 16f - num.textSize * 0.5f else g.scaleRadius
+        // Con la placa, el 0 y el 7 se apartan unos grados de los extremos:
+        // justo en ellos el anillo se cierra contra el cajetín de la velocidad.
+        val inset = if (g.plateMode) sTheme.plate.scaleEndInsetDeg else 0f
         for (k in RpmScale.labels) {
-            val a = Math.toRadians(g.angleFor(k * 1000f).toDouble())
+            val deg = g.angleFor(k * 1000f).coerceIn(g.startDeg + inset, g.startDeg + g.sweepDeg - inset)
+            val a = Math.toRadians(deg.toDouble())
             val ca = cos(a).toFloat()
             val sa = sin(a).toFloat()
             // En la placa, siguiendo la forma del anillo (se cierra hacia abajo).
