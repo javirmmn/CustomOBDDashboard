@@ -458,13 +458,22 @@ class DashboardRenderer(
         val labelSize: Float,
         /** Alto de las mayúsculas/cifras del valor: tamaño de los iconos. */
         val iconSize: Float,
+        /** Líneas base dentro de la celda (desde su borde superior). */
+        val valueBaseline: Float,
         val labelBaseline: Float,
         /** Por celda: x del icono (borde izquierdo) y anclaje del bloque. */
         val cellIconX: FloatArray,
         val cellAnchor: FloatArray,
-        /** Franja inferior: Ign Timing, Lambda, consumo, autonomía. */
-        val bottomAnchor: FloatArray,
+        /** Franja inferior: tamaños propios (se encogen si no cabe todo). */
+        val bottomValueSize: Float,
+        val bottomUnitSize: Float,
+        val bottomLabelSize: Float,
+        val bottomIconSize: Float,
+        val bottomBaseline: Float,
         val bottomLabelBaseline: Float,
+        /** Ign Timing, Lambda, consumo, autonomía: anclaje y ancho máximo del valor. */
+        val bottomAnchor: FloatArray,
+        val bottomSlotW: FloatArray,
         /** Iconos de la franja: bujía, gota, surtidor (x del borde izquierdo). */
         val bottomIconX: FloatArray,
         /** Separadores en diagonal de cada franja (x en el centro). */
@@ -477,16 +486,23 @@ class DashboardRenderer(
      */
     private fun computeLayout(g: Geometry): PanelLayout {
         val ty = sTheme.typography
-        val valueSize = PANEL_H * ty.valueRatio
-        val unitSize = PANEL_H * ty.unitRatio
+        // Alto de las cifras = valueCapShare del alto del panel; etiqueta y
+        // unidad, en proporción al valor.
+        val cap = PANEL_H * ty.valueCapShare
+        val valueSize = cap / gearCapRatio
+        val unitSize = valueSize * ty.unitScale
         val labelSize = valueSize * ty.labelScale
-        val cap = valueSize * gearCapRatio
         val iconSize = cap * sTheme.layout.iconScale
-        val labelBaseline = VALUE_BASELINE - cap - LABEL_GAP
+        // Bloque etiqueta + valor centrado en el hueco sobre la barra.
+        val blockH = labelSize * gearCapRatio + LABEL_GAP + cap
+        val valueBaseline = (BAR_TOP - CELL_TEXT_BOTTOM_GAP + blockH) / 2f
+        val labelBaseline = valueBaseline - cap - LABEL_GAP
 
         // Celdas: icono junto al borde exterior y bloque junto al interior.
-        // El borde interior lleva el chaflán grande: el bloque se aparta lo justo.
-        val innerPad = g.chamferInner * 0.5f + 10f
+        // El borde interior lleva el chaflán grande: el bloque se aparta lo justo
+        // para que la etiqueta (lo más alto del bloque) no lo pise.
+        val labelTop = labelBaseline - labelSize * gearCapRatio
+        val innerPad = max(0f, g.chamferInner - labelTop) + INNER_PAD
         val cellIconX = FloatArray(6)
         val cellAnchor = FloatArray(6)
         for (i in 0 until 6) {
@@ -500,50 +516,75 @@ class DashboardRenderer(
             }
         }
 
-        // Franja inferior: misma lógica, desde el borde interior (la muesca)
-        // hacia fuera. Izquierda: [Ign Timing] | [bujía][Lambda]·borde.
-        // Derecha (espejo): borde·[Consumo][gota] | [Autonomía][surtidor].
+        // Franja inferior: dos datos por lado repartidos a lo ancho, con el
+        // mismo espacio libre fuera, entre ambos (separador) y junto a la
+        // muesca. Cada icono va junto a su dato, en el lado exterior:
+        // izquierda [bujía][IGN TIMING] | [LAMBDA]; derecha [EST. CONS.][gota] | [RANGE][surtidor].
         val num = textPaint(tfBold, WHITE).apply { textSize = valueSize }
         val unit = textPaint(tfLabel, WHITE).apply { textSize = unitSize }
         val label = textPaint(tfLabel, WHITE).apply { textSize = labelSize }
         val t = TextBuf()
         fun valueW(sample: String, unitText: String, inline: Boolean): Float {
             t.clear().append(sample)
-            val u = if (unitText.isEmpty()) 0f else if (inline) num.measureText(unitText) else unit.measureText(unitText) + 4f
+            val u = if (unitText.isEmpty()) 0f else if (inline) num.measureText(unitText) else unit.measureText(unitText) + UNIT_GAP
             return numberWidth(t, num) + u
         }
-        val ignW = max(label.measureText("Ign Timing"), valueW("88", "°", inline = true))
-        val lambdaW = max(label.measureText("Lambda"), max(valueW("8.88", "", false), num.measureText("CUT")))
-        val consW = max(label.measureText("Est. Cons."), valueW("88.8", "L/100km", false))
-        val rangeW = max(label.measureText("Range"), valueW("8888", "km", false))
+        // Anchos a tamaño completo (las autonomías de 4 cifras se encogen al dibujarlas).
+        val ignW = max(label.measureText(LABEL_IGN), valueW("-88", "°", inline = true))
+        val lambdaW = max(label.measureText(LABEL_LAMBDA), max(valueW("8.88", "", false), num.measureText("CUT")))
+        val consW = max(label.measureText(LABEL_CONS), valueW("88.8", "L/100km", false))
+        val rangeW = max(label.measureText(LABEL_RANGE), valueW("888", "km", false))
+        val withIcon = iconSize + ICON_GAP
 
-        val bottomBaseline = BOTTOM_VALUE_Y
-        val bottomLabelBaseline = bottomBaseline - cap - LABEL_GAP
-        val textTop = bottomLabelBaseline - labelSize
-        val gap = ICON_GAP
-        val sep = 16f
-        val leftAnchor = g.notchEdgeLeft(textTop) - OUTER_PAD
-        val rightAnchor = 2f * g.cx - leftAnchor
+        // Hueco útil de cada franja a la altura de las etiquetas (la muesca va en diagonal).
+        val stripH = BOTTOM_BOTTOM - BOTTOM_TOP
+        val textTopFull = BOTTOM_TOP + (stripH - blockH) / 2f
+        val x0 = M + BOTTOM_OUTER_PAD
+        val x1 = g.notchEdgeLeft(textTopFull) - OUTER_PAD
+        val usable = x1 - x0
+        val leftSum = withIcon + ignW + lambdaW
+        val rightSum = consW + withIcon + rangeW + withIcon
+        val s = min(1f, (usable - 3f * BOTTOM_MIN_GAP) / max(leftSum, rightSum)).coerceAtLeast(0.5f)
 
-        val sparkRight = leftAnchor - lambdaW - gap
-        val divLeft = sparkRight - iconSize - sep
-        val ignAnchor = divLeft - sep
-        val dropLeft = rightAnchor + consW + gap
-        val divRight = dropLeft + iconSize + sep
-        val rangeAnchor = divRight + sep
-        val pumpLeft = rangeAnchor + rangeW + gap
+        val bCap = cap * s
+        val bBlockH = blockH * s
+        val bottomBaseline = BOTTOM_TOP + (stripH + bBlockH) / 2f
+        val bottomLabelBaseline = bottomBaseline - bCap - LABEL_GAP * s
+        val bIcon = iconSize * s
+        val bIconGap = ICON_GAP * s
+
+        val gapL = (usable - leftSum * s) / 3f
+        val sparkX = x0 + gapL
+        val ignAnchor = sparkX + bIcon + bIconGap + ignW * s
+        val lambdaLeft = ignAnchor + gapL
+        val lambdaAnchor = lambdaLeft + lambdaW * s
+        val divLeft = (ignAnchor + lambdaLeft) / 2f
+
+        val gapR = (usable - rightSum * s) / 3f
+        val consAnchor = 2f * g.cx - x1 + gapR
+        val dropX = consAnchor + consW * s + bIconGap
+        val rangeAnchor = dropX + bIcon + gapR
+        val pumpX = rangeAnchor + rangeW * s + bIconGap
+        val divRight = (dropX + bIcon + rangeAnchor) / 2f
 
         return PanelLayout(
             valueSize = valueSize,
             unitSize = unitSize,
             labelSize = labelSize,
             iconSize = iconSize,
+            valueBaseline = valueBaseline,
             labelBaseline = labelBaseline,
             cellIconX = cellIconX,
             cellAnchor = cellAnchor,
-            bottomAnchor = floatArrayOf(ignAnchor, leftAnchor, rightAnchor, rangeAnchor),
+            bottomValueSize = valueSize * s,
+            bottomUnitSize = unitSize * s,
+            bottomLabelSize = labelSize * s,
+            bottomIconSize = bIcon,
+            bottomBaseline = bottomBaseline,
             bottomLabelBaseline = bottomLabelBaseline,
-            bottomIconX = floatArrayOf(sparkRight - iconSize, dropLeft, pumpLeft),
+            bottomAnchor = floatArrayOf(ignAnchor, lambdaAnchor, consAnchor, rangeAnchor),
+            bottomSlotW = floatArrayOf(ignW * s, lambdaW * s, consW * s, rangeW * s),
+            bottomIconX = floatArrayOf(sparkX, dropX, pumpX),
             bottomDividerX = floatArrayOf(divLeft, divRight),
         )
     }
@@ -670,8 +711,11 @@ class DashboardRenderer(
             style = Paint.Style.STROKE
             strokeWidth = onePx
             color = Color.rgb(28, 28, 33)
+            // Luz cenital: filo claro arriba, oscuro abajo.
+            if (bounds.height() > 0f) shader = litGradient(bounds, color, sTheme.light.edgeLift)
         }
         c.drawPath(path, stroke)
+        stroke.shader = null
         if (bevel) {
             stroke.color = Color.argb(alpha255(sTheme.panel.plateBevelAlpha), 255, 255, 255)
             c.drawLine(bounds.left + cutLeft, bounds.top + onePx, bounds.right - cutRight, bounds.top + onePx, stroke)
@@ -693,19 +737,50 @@ class DashboardRenderer(
             lineTo(g.clock.right - 18f, y)
             lineTo(g.clock.right + 10f, diagTop)
             lineTo(g.clock.right + 46f, diagTop)
-        })
+        }, secondary = true)
         neonPath(c, Path().apply {
             moveTo(g.temp.right - 6f, y)
             lineTo(g.temp.left + 18f, y)
             lineTo(g.temp.left - 10f, diagTop)
             lineTo(g.temp.left - 46f, diagTop)
-        })
+        }, secondary = true)
     }
 
     /** Cuentavueltas en coordenadas locales: centro en (0,0), tamaño base. */
     private fun drawGaugeStatic(c: Canvas, sg: Canvas?, g: Geometry) {
         val arcTheme = sTheme.arc
+        val lt = sTheme.light
         val p = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
+
+        // Carcasa circular hundida: fondo #0B0B0D con sombra interior arriba
+        // (su pared superior tapa la luz cenital) y el labio inferior iluminado.
+        val rh = g.gExtent + lt.housingMargin
+        if (lt.housingMargin > 0f) {
+            p.color = lt.frameColor
+            c.drawCircle(0f, 0f, rh, p)
+            c.save()
+            c.clipPath(Path().apply { addCircle(0f, 0f, rh, Path.Direction.CW) })
+            val shade = Path().apply {
+                fillType = Path.FillType.EVEN_ODD
+                addCircle(0f, 0f, rh + 60f, Path.Direction.CW)
+                addCircle(0f, HOUSING_SHADOW_DY, rh - 1f, Path.Direction.CW)
+            }
+            p.color = Color.argb(alpha255(lt.housingShadow), 0, 0, 0)
+            p.maskFilter = BlurMaskFilter(HOUSING_SHADOW_BLUR, BlurMaskFilter.Blur.NORMAL)
+            c.drawPath(shade, p)
+            p.maskFilter = null
+            c.restore()
+            val lip = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = 1.5f * gaugePx
+                val lit = lerpColor(sTheme.panel.edgeColor, Color.WHITE, lt.edgeLift * 2f)
+                val mid = sTheme.panel.edgeColor
+                val dark = lerpColor(sTheme.panel.edgeColor, Color.BLACK, lt.downShade)
+                // Ángulos de SweepGradient: 0.25 = abajo, 0.75 = arriba.
+                shader = SweepGradient(0f, 0f, intArrayOf(mid, lit, mid, dark, mid), floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f))
+            }
+            c.drawCircle(0f, 0f, rh, lip)
+        }
 
         // Esfera con profundidad: más clara en el centro, negra en el borde.
         p.shader = RadialGradient(
@@ -718,34 +793,61 @@ class DashboardRenderer(
 
         val ring = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
 
-        // Bisel exterior grueso con degradado metálico, abierto por abajo
-        // (ahí va el panel de la velocidad).
+        // Bisel exterior grueso de metal plateado, abierto por abajo (ahí va
+        // el panel de la velocidad). Luz cenital: claro arriba, oscuro abajo
+        // (en SweepGradient 0.25 = abajo y 0.75 = arriba).
+        val silverMid = lerpColor(lt.bezelDark, lt.bezelLight, 0.42f)
         ring.shader = SweepGradient(
             0f, 0f,
-            intArrayOf(
-                Color.rgb(70, 70, 74), Color.rgb(16, 16, 18), Color.rgb(96, 96, 100),
-                Color.rgb(16, 16, 18), Color.rgb(70, 70, 74),
-            ),
-            null,
+            intArrayOf(silverMid, lt.bezelDark, silverMid, lt.bezelLight, silverMid),
+            floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
         )
         ring.strokeWidth = 14f
         arc(c, g.gOuter + 16f, BEZEL_START, BEZEL_SWEEP, ring)
-        ring.shader = null
+        // Filo exterior del bisel, también con la luz de arriba.
+        ring.shader = SweepGradient(
+            0f, 0f,
+            intArrayOf(silverMid, lt.bezelDark, silverMid, lerpColor(lt.bezelLight, Color.WHITE, 0.5f), silverMid),
+            floatArrayOf(0f, 0.25f, 0.5f, 0.75f, 1f),
+        )
         ring.strokeWidth = 1.2f
-        ring.color = Color.rgb(118, 118, 122)
         arc(c, g.gOuter + 23f, BEZEL_START, BEZEL_SWEEP, ring)
+        ring.shader = null
         ring.strokeWidth = 3f
         ring.color = Color.rgb(3, 3, 4)
         arc(c, g.gOuter + 8f, BEZEL_START, BEZEL_SWEEP, ring)
+
+        // Dos brillos especulares puntuales en la parte alta del bisel.
+        if (lt.bezelSpecular > 0f) {
+            val spec = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+            for (j in SPECULAR_DEG.indices) {
+                val center = SPECULAR_DEG[j]
+                val span = SPECULAR_SPAN[j]
+                val white = Color.argb(alpha255(lt.bezelSpecular * SPECULAR_ALPHA[j]), 255, 255, 255)
+                val clear = withAlpha(white, 0)
+                spec.shader = SweepGradient(
+                    0f, 0f, intArrayOf(clear, clear, white, clear, clear),
+                    floatArrayOf(0f, (center - span / 2f) / 360f, center / 360f, (center + span / 2f) / 360f, 1f),
+                )
+                spec.strokeWidth = 5f
+                arc(c, g.gOuter + 17f, center - span / 2f, span, spec)
+                sg?.let { glowCanvas ->
+                    spec.strokeWidth = 3f
+                    arc(glowCanvas, g.gOuter + 17f, center - span / 2f, span, spec)
+                }
+            }
+        }
 
         // Anillo interior alrededor de la marcha.
         ring.strokeWidth = 1.5f
         ring.color = sTheme.panel.edgeColor
         c.drawCircle(0f, 0f, GEAR_RING_R, ring)
 
-        // Neón del bisel en el lado de la zona roja.
-        tmpRect.set(-(g.gOuter + 16f), -(g.gOuter + 16f), g.gOuter + 16f, g.gOuter + 16f)
-        neonPath(c, Path().apply { addArc(tmpRect, -60f, 105f) }, gaugePx, sg)
+        // Arco exterior de neón en el lado de la zona roja: rojo de apoyo
+        // (atenuado), por fuera del bisel plateado.
+        val neonR = g.gOuter + 25.5f
+        tmpRect.set(-neonR, -neonR, neonR, neonR)
+        neonPath(c, Path().apply { addArc(tmpRect, -60f, 105f) }, gaugePx, sg, secondary = true)
 
         // Banda apagada y zona roja en reposo (degradado radial) con su halo.
         val redStart = RpmScale.angleFor(RpmScale.RED_RPM)
@@ -883,7 +985,7 @@ class DashboardRenderer(
             val icon = CELL_ICONS[i]
             val color = if (icon == Icon.TARGET) Color.rgb(140, 140, 146) else CELL_ICON_COLORS[i]
             DashboardIcons.draw(
-                c, icon, l.cellIconX[i], r.top + VALUE_BASELINE - l.iconSize, l.iconSize, color,
+                c, icon, l.cellIconX[i], r.top + l.valueBaseline - l.iconSize, l.iconSize, color,
                 glow = false, weight = ICON_WEIGHT,
             )
             // Pista de la barra: rectángulo de extremos cuadrados.
@@ -910,40 +1012,43 @@ class DashboardRenderer(
             lineTo(g.vw - M, BOTTOM_BOTTOM)
             close()
         }
-        drawPanel(c, left, g.bottomLeft, outerLeft = true, outerCut = o, leftTopCut = o, rightTopCut = 0f)
-        drawPanel(c, right, g.bottomRight, outerLeft = false, outerCut = o, leftTopCut = 0f, rightTopCut = o)
+        // Una sola línea superior: el barrido que baja hacia el logo va sobre
+        // el propio borde del panel (sin la línea de neón del panel).
+        drawPanel(c, left, g.bottomLeft, outerLeft = true, outerCut = o, leftTopCut = o, rightTopCut = 0f, topLine = false)
+        drawPanel(c, right, g.bottomRight, outerLeft = false, outerCut = o, leftTopCut = 0f, rightTopCut = o, topLine = false)
 
-        // Acentos de los marcos: neón que baja hacia el logo.
+        // Barridos inferiores: rojo de apoyo, atenuado.
         neonPath(c, Path().apply {
-            moveTo(M + 24f, BOTTOM_TOP - 6f)
-            lineTo(cx - g.notchTop - 4f, BOTTOM_TOP - 6f)
-            lineTo(cx - NOTCH_BOTTOM - 4f, BOTTOM_BOTTOM + 6f)
-        })
+            moveTo(M + o, BOTTOM_TOP)
+            lineTo(cx - g.notchTop, BOTTOM_TOP)
+            lineTo(cx - NOTCH_BOTTOM, BOTTOM_BOTTOM)
+        }, secondary = true)
         neonPath(c, Path().apply {
-            moveTo(g.vw - M - 24f, BOTTOM_TOP - 6f)
-            lineTo(cx + g.notchTop + 4f, BOTTOM_TOP - 6f)
-            lineTo(cx + NOTCH_BOTTOM + 4f, BOTTOM_BOTTOM + 6f)
-        })
+            moveTo(g.vw - M - o, BOTTOM_TOP)
+            lineTo(cx + g.notchTop, BOTTOM_TOP)
+            lineTo(cx + NOTCH_BOTTOM, BOTTOM_BOTTOM)
+        }, secondary = true)
 
         drawLogoBeams(c, g)
 
         // Etiquetas (sobre el valor, alineadas a su anclaje), iconos junto a su
         // bloque y separadores. Izquierda alineada a la derecha; derecha en espejo.
         val l = lay ?: return
-        val label = textPaint(tfLabel, sTheme.typography.labelColor).apply { textSize = l.labelSize }
+        val label = textPaint(tfLabel, sTheme.typography.labelColor).apply { textSize = l.bottomLabelSize }
         label.textAlign = Paint.Align.RIGHT
-        c.drawText("Ign Timing", l.bottomAnchor[0], l.bottomLabelBaseline, label)
-        c.drawText("Lambda", l.bottomAnchor[1], l.bottomLabelBaseline, label)
+        c.drawText(LABEL_IGN, l.bottomAnchor[0], l.bottomLabelBaseline, label)
+        c.drawText(LABEL_LAMBDA, l.bottomAnchor[1], l.bottomLabelBaseline, label)
         label.textAlign = Paint.Align.LEFT
-        c.drawText("Est. Cons.", l.bottomAnchor[2], l.bottomLabelBaseline, label)
-        c.drawText("Range", l.bottomAnchor[3], l.bottomLabelBaseline, label)
+        c.drawText(LABEL_CONS, l.bottomAnchor[2], l.bottomLabelBaseline, label)
+        c.drawText(LABEL_RANGE, l.bottomAnchor[3], l.bottomLabelBaseline, label)
         slantedDivider(c, l.bottomDividerX[0])
         slantedDivider(c, l.bottomDividerX[1])
 
-        val iconTop = BOTTOM_VALUE_Y - l.iconSize
-        DashboardIcons.draw(c, Icon.SPARK_PLUG, l.bottomIconX[0], iconTop, l.iconSize, Color.rgb(200, 200, 206), glow = false, weight = ICON_WEIGHT)
-        DashboardIcons.draw(c, Icon.FUEL_DROP, l.bottomIconX[1], iconTop, l.iconSize, Color.rgb(226, 226, 230), glow = false, weight = ICON_WEIGHT)
-        DashboardIcons.draw(c, Icon.FUEL_PUMP, l.bottomIconX[2], iconTop, l.iconSize, Color.rgb(226, 226, 230), glow = false, weight = ICON_WEIGHT)
+        val size = l.bottomIconSize
+        val iconTop = l.bottomBaseline - size
+        DashboardIcons.draw(c, Icon.SPARK_PLUG, l.bottomIconX[0], iconTop, size, Color.rgb(200, 200, 206), glow = false, weight = ICON_WEIGHT)
+        DashboardIcons.draw(c, Icon.FUEL_DROP, l.bottomIconX[1], iconTop, size, Color.rgb(226, 226, 230), glow = false, weight = ICON_WEIGHT)
+        DashboardIcons.draw(c, Icon.FUEL_PUMP, l.bottomIconX[2], iconTop, size, Color.rgb(226, 226, 230), glow = false, weight = ICON_WEIGHT)
 
         // Logo (solo el emblema, sin el texto de debajo).
         logo?.let { bmp ->
@@ -964,18 +1069,20 @@ class DashboardRenderer(
      */
     private fun drawLogoBeams(c: Canvas, g: Geometry) {
         val cx = g.cx
-        val halo = sTheme.neon.haloColor
+        // Rojo de apoyo: intensidad y grosor atenuados como los barridos.
+        val halo = scaleAlpha(sTheme.neon.haloColor, neonAlpha(true))
+        val w = neonWidth(true)
         for (side in listOf(-1f, 1f)) {
             val beam = Path().apply {
                 moveTo(cx + side * (g.notchTop - 4f), BOTTOM_TOP + 4f)
-                lineTo(cx + side * (g.notchTop - 22f), BOTTOM_TOP + 4f)
-                lineTo(cx + side * (NOTCH_BOTTOM - 14f), BOTTOM_BOTTOM - 4f)
+                lineTo(cx + side * (g.notchTop - 4f - 18f * w), BOTTOM_TOP + 4f)
+                lineTo(cx + side * (NOTCH_BOTTOM - 4f - 10f * w), BOTTOM_BOTTOM - 4f)
                 lineTo(cx + side * (NOTCH_BOTTOM - 4f), BOTTOM_BOTTOM - 4f)
                 close()
             }
             val fade = LinearGradient(
                 0f, BOTTOM_TOP, 0f, BOTTOM_BOTTOM,
-                intArrayOf(withAlpha(halo, 0), withAlpha(halo, 150), halo),
+                intArrayOf(withAlpha(halo, 0), scaleAlpha(halo, 150f / 255f), halo),
                 floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
             )
             val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { shader = fade }
@@ -1019,7 +1126,7 @@ class DashboardRenderer(
         DashFormat.int(s.speedKmh, buf)
         numberPaint.color = if (s.speedKmh.isNaN()) NO_DATA_GRAY else WHITE
         fit(numberPaint, buf, dTheme.typography.speedSize, SPEED_TOP_HALF * 2f + 10f)
-        drawCentered(c, buf, 0f, SPEED_TOP + 30f, numberPaint)
+        drawCentered(c, buf, 0f, SPEED_TOP + 33f, numberPaint)
 
         glow?.restore()
         c.restore()
@@ -1098,7 +1205,7 @@ class DashboardRenderer(
     private fun drawCells(c: Canvas, g: Geometry, s: TelemetrySnapshot) {
         DashFormat.int(s.oilTemp, buf)
         drawCell(
-            c, g, 0, if (s.oilTempFromCoolant) "Coolant Temp" else "Oil Temp", buf, "°C",
+            c, g, 0, if (s.oilTempFromCoolant) "COOLANT TEMP" else "OIL TEMP", buf, "°C",
             when {
                 s.oilTemp >= 118f -> ALERT
                 s.oilTemp >= 110f -> ORANGE
@@ -1108,7 +1215,7 @@ class DashboardRenderer(
         )
         DashFormat.int(s.intakeTemp, buf)
         drawCell(
-            c, g, 1, "Intake Temp", buf, "°C",
+            c, g, 1, "INTAKE TEMP", buf, "°C",
             when {
                 // 50-55 °C es normal en un TSI con calor/tráfico (aire tras el intercooler).
                 s.intakeTemp >= 70f -> ALERT
@@ -1120,13 +1227,13 @@ class DashboardRenderer(
         // En un turbo la carga llega al 100 % en cada aceleración a fondo: no es una alarma.
         DashFormat.int(s.engineLoad, buf)
         drawCell(
-            c, g, 2, "Engine Load", buf, "%",
+            c, g, 2, "ENGINE LOAD", buf, "%",
             if (s.engineLoad >= 95f) ORANGE else WHITE,
             DashFormat.fraction(s.engineLoad, 0f, 100f), s.engineLoad.isNaN(),
         )
         DashFormat.oneDecimal(s.turboPressure, buf)
         drawCell(
-            c, g, 3, "Boost", buf, "bar",
+            c, g, 3, "BOOST", buf, "bar",
             when {
                 s.turboPressure >= 1.4f -> ALERT
                 s.turboPressure >= 1.2f -> ORANGE
@@ -1136,7 +1243,7 @@ class DashboardRenderer(
         )
         DashFormat.int(s.throttlePercent, buf)
         drawCell(
-            c, g, 4, if (s.throttleIsPedal) "Pedal" else "Throttle", buf, "%",
+            c, g, 4, if (s.throttleIsPedal) "PEDAL" else "THROTTLE", buf, "%",
             WHITE, DashFormat.fraction(s.throttlePercent, 0f, 100f), s.throttlePercent.isNaN(),
         )
         drawGForce(c, g, s)
@@ -1207,25 +1314,25 @@ class DashboardRenderer(
         val avail = if (right) l.cellIconX[i] - ICON_GAP - anchor else anchor - (l.cellIconX[i] + l.iconSize + ICON_GAP)
         unitPaint.textAlign = Paint.Align.LEFT
         unitPaint.textSize = l.unitSize
-        val unitW = if (noData) 0f else unitPaint.measureText(unit) + 4f
+        val unitW = if (noData) 0f else unitPaint.measureText(unit) + UNIT_GAP
         numberPaint.color = color
         fit(numberPaint, text, l.valueSize, avail - unitW)
         labelPaint.color = sTheme.typography.labelColor
         fit(labelPaint, label, l.labelSize, avail)
         val valueW = numberWidth(text, numberPaint)
-        val baseline = top + VALUE_BASELINE
+        val baseline = top + l.valueBaseline
         val labelBaseline = top + l.labelBaseline
         if (!right) {
             labelPaint.textAlign = Paint.Align.RIGHT
             c.drawText(label, anchor, labelBaseline, labelPaint)
             val valueRight = anchor - unitW
             drawNumber(c, text, valueRight, baseline, numberPaint, Paint.Align.RIGHT)
-            if (!noData) c.drawText(unit, valueRight + 4f, baseline, unitPaint)
+            if (!noData) c.drawText(unit, valueRight + UNIT_GAP, baseline, unitPaint)
         } else {
             labelPaint.textAlign = Paint.Align.LEFT
             c.drawText(label, anchor, labelBaseline, labelPaint)
             drawNumber(c, text, anchor, baseline, numberPaint, Paint.Align.LEFT)
-            if (!noData) c.drawText(unit, anchor + valueW + 4f, baseline, unitPaint)
+            if (!noData) c.drawText(unit, anchor + valueW + UNIT_GAP, baseline, unitPaint)
         }
     }
 
@@ -1236,7 +1343,7 @@ class DashboardRenderer(
 
         // Punto del centro de la diana (la diana es el icono estático del borde exterior).
         val dotX = l.cellIconX[GFORCE_CELL] + l.iconSize / 2f
-        val dotY = r.top + VALUE_BASELINE - l.iconSize / 2f
+        val dotY = r.top + l.valueBaseline - l.iconSize / 2f
         shapePaint.shader = null
         shapePaint.color = Color.argb(60, 255, 255, 255)
         c.drawCircle(dotX, dotY, l.iconSize * 0.16f, shapePaint)
@@ -1249,14 +1356,16 @@ class DashboardRenderer(
             else -> WHITE
         }
         DashFormat.oneDecimal(s.gForce, buf)
-        drawBlock(c, l, GFORCE_CELL, r.top, "G-Force", buf, "G", color, noData)
+        drawBlock(c, l, GFORCE_CELL, r.top, "G-FORCE", buf, "G", color, noData)
         if (!s.gForcePeak.isNaN()) {
-            buf.clear().append("peak ")
+            // Debajo del valor, como una etiqueta (mismo tamaño y color).
+            buf.clear().append("PEAK ")
             buf2.clear()
             DashFormat.oneDecimal(s.gForcePeak, buf2)
             buf.append(buf2)
-            unitPaint.textSize = l.unitSize
-            drawNumber(c, buf, l.cellAnchor[GFORCE_CELL], r.top + 82f, unitPaint, Paint.Align.LEFT)
+            labelPaint.textSize = l.labelSize
+            labelPaint.color = sTheme.typography.labelColor
+            drawNumber(c, buf, l.cellAnchor[GFORCE_CELL], r.top + PEAK_BASELINE, labelPaint, Paint.Align.LEFT)
         }
     }
 
@@ -1268,36 +1377,47 @@ class DashboardRenderer(
     private fun drawBottom(c: Canvas, g: Geometry, s: TelemetrySnapshot) {
         val l = lay ?: return
         DashFormat.int(s.ignitionTiming, buf)
-        bottomValue(c, l, buf, "°", l.bottomAnchor[0], alignRight = true, grey = s.ignitionTiming.isNaN(), unitInline = true)
+        bottomValue(c, l, buf, "°", 0, alignRight = true, grey = s.ignitionTiming.isNaN(), unitInline = true)
         // Lambda ≥ 1.5 no se da en combustión de gasolina: es corte de inyección.
         val cut = !s.lambda.isNaN() && s.lambda >= LAMBDA_FUEL_CUT
         if (cut) buf.clear().append("CUT") else DashFormat.twoDecimals(s.lambda, buf)
-        bottomValue(c, l, buf, "", l.bottomAnchor[1], alignRight = true, grey = s.lambda.isNaN() || cut)
+        bottomValue(c, l, buf, "", 1, alignRight = true, grey = s.lambda.isNaN() || cut)
         DashFormat.oneDecimal(s.fuelConsumption, buf)
-        bottomValue(c, l, buf, "L/100km", l.bottomAnchor[2], alignRight = false, grey = s.fuelConsumption.isNaN())
+        bottomValue(c, l, buf, "L/100km", 2, alignRight = false, grey = s.fuelConsumption.isNaN())
         DashFormat.int(s.rangeKm, buf)
-        bottomValue(c, l, buf, "km", l.bottomAnchor[3], alignRight = false, grey = s.rangeKm.isNaN())
+        bottomValue(c, l, buf, "km", 3, alignRight = false, grey = s.rangeKm.isNaN())
     }
 
+    /** Valor [slot] de la franja inferior; se encoge si no cabe en su hueco (p. ej. 4 cifras de autonomía). */
     private fun bottomValue(
-        c: Canvas, l: PanelLayout, text: TextBuf, unit: String, anchor: Float,
+        c: Canvas, l: PanelLayout, text: TextBuf, unit: String, slot: Int,
         alignRight: Boolean, grey: Boolean, unitInline: Boolean = false,
     ) {
+        val anchor = l.bottomAnchor[slot]
         numberPaint.color = if (grey) NO_DATA_GRAY else WHITE
-        numberPaint.textSize = l.valueSize
-        unitPaint.textSize = l.unitSize
+        numberPaint.textSize = l.bottomValueSize
+        unitPaint.textSize = l.bottomUnitSize
         unitPaint.textAlign = Paint.Align.LEFT
         val showUnit = !text.contentEquals(DashFormat.NO_DATA) && unit.isNotEmpty()
         // El símbolo de grados va pegado y al tamaño del número.
         val unitP = if (unitInline) numberPaint else unitPaint
-        val gap = if (unitInline) 0f else 4f
-        val valueW = numberWidth(text, numberPaint)
-        val unitW = if (showUnit) gap + unitP.measureText(unit) else 0f
+        var gap = if (unitInline) 0f else UNIT_GAP
+        var valueW = numberWidth(text, numberPaint)
+        var unitW = if (showUnit) gap + unitP.measureText(unit) else 0f
+        val slotW = l.bottomSlotW[slot]
+        if (valueW + unitW > slotW) {
+            val k = slotW / (valueW + unitW)
+            numberPaint.textSize *= k
+            unitPaint.textSize *= k
+            gap *= k
+            valueW *= k
+            unitW *= k
+        }
         val x0 = if (alignRight) anchor - valueW - unitW else anchor
-        drawNumber(c, text, x0, BOTTOM_VALUE_Y, numberPaint, Paint.Align.LEFT)
+        drawNumber(c, text, x0, l.bottomBaseline, numberPaint, Paint.Align.LEFT)
         if (showUnit) {
             numberPaint.textAlign = Paint.Align.LEFT
-            c.drawText(unit, x0 + valueW + gap, BOTTOM_VALUE_Y, unitP)
+            c.drawText(unit, x0 + valueW + gap, l.bottomBaseline, unitP)
         }
     }
 
@@ -1411,9 +1531,9 @@ class DashboardRenderer(
 
     private fun slantedDivider(c: Canvas, x: Float) {
         neonPath(c, Path().apply {
-            moveTo(x + 9f, BOTTOM_TOP + 18f)
-            lineTo(x - 9f, BOTTOM_BOTTOM - 18f)
-        })
+            moveTo(x + 6f, BOTTOM_TOP + 18f)
+            lineTo(x - 6f, BOTTOM_BOTTOM - 18f)
+        }, secondary = true)
     }
 
     private fun arc(c: Canvas, radius: Float, start: Float, sweep: Float, p: Paint) {
@@ -1430,15 +1550,19 @@ class DashboardRenderer(
     }
 
     /**
-     * Panel: sombra inferior, relleno con degradado vertical, borde fino y
-     * bisel de 1 px arriba. El neón rojo va SOLO en el chaflán exterior
-     * superior y se desvanece a lo largo del borde superior.
+     * Panel encajado en su placa-marco (doble contorno), con la luz desde
+     * arriba: sombra proyectada hacia abajo, relleno con degradado vertical,
+     * filos claros arriba y oscuros abajo, bisel de 1 px y un destello blanco
+     * corto en los chaflanes superiores. El neón rojo intenso va SOLO en el
+     * chaflán exterior superior (acento de esquina); la línea superior que
+     * sigue, atenuada, se desvanece a lo largo del borde ([topLine]).
      */
     private fun drawPanel(
         c: Canvas, path: Path, bounds: RectF, outerLeft: Boolean,
-        outerCut: Float, leftTopCut: Float, rightTopCut: Float,
+        outerCut: Float, leftTopCut: Float, rightTopCut: Float, topLine: Boolean = true,
     ) {
         val panel = sTheme.panel
+        val light = sTheme.light
         val shadow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = Color.argb(180, 0, 0, 0)
             maskFilter = BlurMaskFilter(7f, BlurMaskFilter.Blur.NORMAL)
@@ -1448,6 +1572,24 @@ class DashboardRenderer(
         c.drawPath(path, shadow)
         c.restore()
 
+        // Placa-marco exterior: el mismo contorno, frameGapPx más grande,
+        // con su propio filo (el relleno del panel tapa la mitad interior).
+        val gap = light.frameGapPx * onePx
+        if (gap > 0f) {
+            val frame = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeJoin = Paint.Join.MITER
+                strokeMiter = 8f
+                strokeWidth = 2f * (gap + FRAME_EDGE_PX * onePx)
+                shader = litGradient(bounds, panel.edgeColor, light.edgeLift * 1.5f)
+            }
+            c.drawPath(path, frame)
+            frame.shader = null
+            frame.color = light.frameColor
+            frame.strokeWidth = 2f * gap
+            c.drawPath(path, frame)
+        }
+
         val fill = Paint(Paint.ANTI_ALIAS_FLAG or Paint.DITHER_FLAG)
         fill.shader = LinearGradient(0f, bounds.top, 0f, bounds.bottom, panel.topColor, panel.bottomColor, Shader.TileMode.CLAMP)
         c.drawPath(path, fill)
@@ -1456,9 +1598,10 @@ class DashboardRenderer(
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.MITER
             strokeWidth = 1.5f * onePx
-            color = panel.edgeColor
+            shader = litGradient(bounds, panel.edgeColor, light.edgeLift)
         }
         c.drawPath(path, stroke)
+        stroke.shader = null
         stroke.strokeWidth = onePx
         stroke.color = Color.argb(alpha255(panel.bevelAlpha), 255, 255, 255)
         c.drawLine(bounds.left + leftTopCut, bounds.top + onePx, bounds.right - rightTopCut, bounds.top + onePx, stroke)
@@ -1466,55 +1609,107 @@ class DashboardRenderer(
         val x = if (outerLeft) bounds.left else bounds.right
         val dir = if (outerLeft) 1f else -1f
         neonLine(c, x, bounds.top + outerCut, x + dir * outerCut, bounds.top, fade = false)
-        neonLine(c, x + dir * outerCut, bounds.top, x + dir * (outerCut + bounds.width() * sTheme.neon.fadeShare), bounds.top, fade = true)
+        if (topLine) {
+            neonLine(
+                c, x + dir * outerCut, bounds.top, x + dir * (outerCut + bounds.width() * sTheme.neon.fadeShare), bounds.top,
+                fade = true, secondary = true,
+            )
+        }
+
+        // Destellos de la luz cenital en los chaflanes superiores.
+        if (leftTopCut > 0f) glint(c, bounds.left, bounds.top + leftTopCut, bounds.left + leftTopCut, bounds.top)
+        if (rightTopCut > 0f) glint(c, bounds.right - rightTopCut, bounds.top, bounds.right, bounds.top + rightTopCut)
     }
+
+    /** Degradado vertical para filos: más claro arriba (le da la luz) y más oscuro abajo. */
+    private fun litGradient(bounds: RectF, base: Int, lift: Float): Shader = LinearGradient(
+        0f, bounds.top, 0f, bounds.bottom,
+        lerpColor(base, Color.WHITE, lift), lerpColor(base, Color.BLACK, sTheme.light.downShade),
+        Shader.TileMode.CLAMP,
+    )
+
+    /** Destello blanco corto, centrado en el tramo (x0,y0)-(x1,y1) y desvanecido por los dos extremos. */
+    private fun glint(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float) {
+        val light = sTheme.light
+        val dx = x1 - x0
+        val dy = y1 - y0
+        val len = sqrt(dx * dx + dy * dy)
+        val half = min(light.glintLength, len) / 2f
+        if (half <= 0f || light.glintAlpha <= 0f) return
+        val mx = (x0 + x1) / 2f
+        val my = (y0 + y1) / 2f
+        val ux = dx / len * half
+        val uy = dy / len * half
+        val white = Color.argb(alpha255(light.glintAlpha), 255, 255, 255)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = GLINT_WIDTH_PX * onePx
+            shader = LinearGradient(
+                mx - ux, my - uy, mx + ux, my + uy,
+                intArrayOf(withAlpha(white, 0), white, withAlpha(white, 0)), null, Shader.TileMode.CLAMP,
+            )
+        }
+        c.drawLine(mx - ux, my - uy, mx + ux, my + uy, p)
+    }
+
+    /** Factor de alfa y de grosor del neón: 1 en los acentos; light.secondary* en el resto. */
+    private fun neonAlpha(secondary: Boolean) = if (secondary) sTheme.light.secondaryRed else 1f
+    private fun neonWidth(secondary: Boolean) = if (secondary) sTheme.light.secondaryWidth else 1f
+
+    private fun scaleAlpha(color: Int, k: Float) = withAlpha(color, (Color.alpha(color) * k).roundToInt().coerceIn(0, 255))
 
     /**
      * Neón rojo en 3 pasadas: halo a la capa emisiva (se desenfoca con el
      * bloom), cuerpo y núcleo. [px] es el tamaño de un píxel real en las
-     * coordenadas actuales.
+     * coordenadas actuales. [secondary]: rojo de apoyo (barridos, arcos,
+     * líneas), con menos intensidad y grosor que los acentos.
      */
-    private fun neonPath(c: Canvas, path: Path, px: Float = onePx, glow: Canvas? = staticGlow) {
+    private fun neonPath(c: Canvas, path: Path, px: Float = onePx, glow: Canvas? = staticGlow, secondary: Boolean = false) {
         val neon = sTheme.neon
+        val a = neonAlpha(secondary)
+        val w = neonWidth(secondary) * px
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             strokeJoin = Paint.Join.MITER
             strokeCap = Paint.Cap.BUTT
         }
-        glow?.let {
-            p.color = neon.haloColor
-            p.strokeWidth = neon.haloWidthPx * px
-            it.drawPath(path, p)
+        fun pass(canvas: Canvas, color: Int, width: Float) {
+            // Grosor 0 en Android es una línea de 1 px, no "nada".
+            if (width <= 0f) return
+            p.color = scaleAlpha(color, a)
+            p.strokeWidth = width
+            canvas.drawPath(path, p)
         }
-        p.color = neon.bodyColor
-        p.strokeWidth = neon.bodyWidthPx * px
-        c.drawPath(path, p)
-        p.color = neon.coreColor
-        p.strokeWidth = neon.coreWidthPx * px
-        c.drawPath(path, p)
+        glow?.let { pass(it, neon.haloColor, neon.haloWidthPx * w) }
+        pass(c, neon.bodyColor, neon.bodyWidthPx * w)
+        pass(c, neon.coreColor, neon.coreWidthPx * w)
     }
 
     /** Tramo de neón; si [fade], cada pasada se desvanece de 100 % a 0 % a lo largo del trazo. */
-    private fun neonLine(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, fade: Boolean) {
+    private fun neonLine(c: Canvas, x0: Float, y0: Float, x1: Float, y1: Float, fade: Boolean, secondary: Boolean = false) {
         val neon = sTheme.neon
+        val a = neonAlpha(secondary)
+        val w = neonWidth(secondary) * onePx
         val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
             // Remate cuadrado: el chaflán y sus tramos se tocan sin hueco y sin redondeo.
             strokeCap = Paint.Cap.SQUARE
         }
         fun pass(canvas: Canvas, color: Int, width: Float) {
+            if (width <= 0f) return
+            val col = scaleAlpha(color, a)
             p.strokeWidth = width
             if (fade) {
-                p.shader = LinearGradient(x0, y0, x1, y1, color, withAlpha(color, 0), Shader.TileMode.CLAMP)
+                p.shader = LinearGradient(x0, y0, x1, y1, col, withAlpha(col, 0), Shader.TileMode.CLAMP)
             } else {
                 p.shader = null
-                p.color = color
+                p.color = col
             }
             canvas.drawLine(x0, y0, x1, y1, p)
         }
-        staticGlow?.let { pass(it, neon.haloColor, neon.haloWidthPx * onePx) }
-        pass(c, neon.bodyColor, neon.bodyWidthPx * onePx)
-        pass(c, neon.coreColor, neon.coreWidthPx * onePx)
+        staticGlow?.let { pass(it, neon.haloColor, neon.haloWidthPx * w) }
+        pass(c, neon.bodyColor, neon.bodyWidthPx * w)
+        pass(c, neon.coreColor, neon.coreWidthPx * w)
     }
 
     private val carbonTile: Bitmap by lazy { makeCarbonTile() }
@@ -1571,15 +1766,17 @@ class DashboardRenderer(
     // ------------------------------------------------------------------
     // Cifras de ancho fijo. Chakra Petch no trae cifras tabulares (no tiene
     // la función OpenType "tnum"), así que cada dígito se dibuja centrado en
-    // una celda del ancho del dígito más ancho: los números no bailan al
-    // cambiar. El resto de caracteres (punto, signo, °) llevan su ancho.
+    // una celda del ancho MEDIO de los dígitos: los números no bailan al
+    // cambiar (el ancho de un número solo depende de cuántas cifras tiene) y
+    // un "111" no queda tan espaciado como con el ancho máximo. El resto de
+    // caracteres (punto, signo, °) llevan su ancho.
     // ------------------------------------------------------------------
 
-    /** Ancho del dígito más ancho con el tamaño actual de [p]. */
+    /** Ancho medio de los dígitos con el tamaño actual de [p]. */
     private fun digitCell(p: Paint): Float {
         var w = 0f
-        for (i in DIGITS.indices) w = max(w, p.measureText(DIGITS, i, 1))
-        return w
+        for (i in DIGITS.indices) w += p.measureText(DIGITS, i, 1)
+        return w / DIGITS.size
     }
 
     private fun numberWidth(text: TextBuf, p: Paint): Float {
@@ -1675,14 +1872,47 @@ class DashboardRenderer(
         private const val BOTTOM_TOP = 432f
         private const val BOTTOM_BOTTOM = 548f
         private const val NOTCH_BOTTOM = 100f
-        private const val BOTTOM_VALUE_Y = 516f
         private const val LOGO_H = 48f
 
-        /** Línea base de los valores de las celdas (la etiqueta va justo encima). */
-        private const val VALUE_BASELINE = 62f
+        /** Espacio libre mínimo entre los datos de la franja inferior (si no cabe, se encogen). */
+        private const val BOTTOM_MIN_GAP = 24f
+
+        /** Margen del primer dato de la franja inferior respecto a su borde exterior. */
+        private const val BOTTOM_OUTER_PAD = 10f
+
+        /** Aire entre el bloque de una celda y su chaflán interior. */
+        private const val INNER_PAD = 8f
+
+        // Etiquetas de la franja inferior (en mayúsculas, como las de las celdas).
+        private const val LABEL_IGN = "IGN TIMING"
+        private const val LABEL_LAMBDA = "LAMBDA"
+        private const val LABEL_CONS = "EST. CONS."
+        private const val LABEL_RANGE = "RANGE"
+
+        /** Aire entre el bloque etiqueta + valor y la barra de su celda. */
+        private const val CELL_TEXT_BOTTOM_GAP = 2f
+
+        /** Línea base del "PEAK" de la celda de G-Force. */
+        private const val PEAK_BASELINE = 86f
 
         /** Separación entre la etiqueta y las cifras del valor. */
         private const val LABEL_GAP = 6f
+
+        /** Separación entre un valor y su unidad. */
+        private const val UNIT_GAP = 5f
+
+        // Luz y capas (grosores en píxeles reales; el resto de valores, en LightTheme).
+        private const val FRAME_EDGE_PX = 1.2f
+        private const val GLINT_WIDTH_PX = 1.6f
+
+        /** Sombra interior de la carcasa del cuentavueltas: desplazamiento hacia abajo y desenfoque (unidades locales). */
+        private const val HOUSING_SHADOW_DY = 8f
+        private const val HOUSING_SHADOW_BLUR = 6f
+
+        /** Brillos especulares del bisel: ángulo central (270 = arriba), amplitud y fuerza relativa. */
+        private val SPECULAR_DEG = floatArrayOf(232f, 290f)
+        private val SPECULAR_SPAN = floatArrayOf(14f, 8f)
+        private val SPECULAR_ALPHA = floatArrayOf(1f, 0.7f)
 
         /** Margen del icono respecto al borde exterior de su panel o franja. */
         private const val OUTER_PAD = 16f

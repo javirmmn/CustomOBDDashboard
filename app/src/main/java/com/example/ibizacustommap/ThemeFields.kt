@@ -41,8 +41,9 @@ object ThemeFields {
     val GEAR = ThemeGroup("gear", "GearTheme", "Marcha")
     val TYPOGRAPHY = ThemeGroup("typography", "TypographyTheme", "Tipografía")
     val LAYOUT = ThemeGroup("layout", "LayoutTheme", "Composición")
+    val LIGHT = ThemeGroup("light", "LightTheme", "Luz y capas")
 
-    val groups = listOf(BLOOM, NEON, PANEL, BACKGROUND, ARC, GEAR, TYPOGRAPHY, LAYOUT)
+    val groups = listOf(BLOOM, NEON, PANEL, BACKGROUND, ARC, GEAR, TYPOGRAPHY, LAYOUT, LIGHT)
 
     val all: List<ThemeField> = listOf(
         float(BLOOM, "threshold", 0f, 1f, false, { it.bloom.threshold }) { t, v -> t.copy(bloom = t.bloom.copy(threshold = v)) },
@@ -90,11 +91,11 @@ object ThemeFields {
         float(GEAR, "haloIntensity", 0f, 1f, false, { it.gear.haloIntensity }) { t, v -> t.copy(gear = t.gear.copy(haloIntensity = v)) },
         color(GEAR, "haloColor", false, { it.gear.haloColor }) { t, v -> t.copy(gear = t.gear.copy(haloColor = v)) },
 
-        float(TYPOGRAPHY, "valueRatio", 0.2f, 0.6f, true, { it.typography.valueRatio }) { t, v -> t.copy(typography = t.typography.copy(valueRatio = v)) },
+        float(TYPOGRAPHY, "valueCapShare", 0.2f, 0.6f, true, { it.typography.valueCapShare }) { t, v -> t.copy(typography = t.typography.copy(valueCapShare = v)) },
         float(TYPOGRAPHY, "labelScale", 0.2f, 1f, true, { it.typography.labelScale }) { t, v -> t.copy(typography = t.typography.copy(labelScale = v)) },
-        float(TYPOGRAPHY, "unitRatio", 0.08f, 0.3f, true, { it.typography.unitRatio }) { t, v -> t.copy(typography = t.typography.copy(unitRatio = v)) },
+        float(TYPOGRAPHY, "unitScale", 0.2f, 1f, true, { it.typography.unitScale }) { t, v -> t.copy(typography = t.typography.copy(unitScale = v)) },
         color(TYPOGRAPHY, "labelColor", true, { it.typography.labelColor }) { t, v -> t.copy(typography = t.typography.copy(labelColor = v)) },
-        float(TYPOGRAPHY, "speedSize", 20f, 70f, false, { it.typography.speedSize }) { t, v -> t.copy(typography = t.typography.copy(speedSize = v)) },
+        float(TYPOGRAPHY, "speedSize", 20f, 80f, false, { it.typography.speedSize }) { t, v -> t.copy(typography = t.typography.copy(speedSize = v)) },
         float(TYPOGRAPHY, "topSize", 10f, 40f, false, { it.typography.topSize }) { t, v -> t.copy(typography = t.typography.copy(topSize = v)) },
         float(TYPOGRAPHY, "scaleNumberSize", 12f, 40f, true, { it.typography.scaleNumberSize }) { t, v -> t.copy(typography = t.typography.copy(scaleNumberSize = v)) },
         float(TYPOGRAPHY, "gaugeLabelScale", 0.3f, 1.2f, true, { it.typography.gaugeLabelScale }) { t, v -> t.copy(typography = t.typography.copy(gaugeLabelScale = v)) },
@@ -103,6 +104,20 @@ object ThemeFields {
         float(LAYOUT, "columnMax", 160f, 400f, true, { it.layout.columnMax }) { t, v -> t.copy(layout = t.layout.copy(columnMax = v)) },
         float(LAYOUT, "gaugeHeightShare", 0.6f, 1f, true, { it.layout.gaugeHeightShare }) { t, v -> t.copy(layout = t.layout.copy(gaugeHeightShare = v)) },
         float(LAYOUT, "iconScale", 0.5f, 2f, true, { it.layout.iconScale }) { t, v -> t.copy(layout = t.layout.copy(iconScale = v)) },
+
+        color(LIGHT, "bezelLight", true, { it.light.bezelLight }) { t, v -> t.copy(light = t.light.copy(bezelLight = v)) },
+        color(LIGHT, "bezelDark", true, { it.light.bezelDark }) { t, v -> t.copy(light = t.light.copy(bezelDark = v)) },
+        float(LIGHT, "bezelSpecular", 0f, 1f, true, { it.light.bezelSpecular }) { t, v -> t.copy(light = t.light.copy(bezelSpecular = v)) },
+        float(LIGHT, "glintAlpha", 0f, 1f, true, { it.light.glintAlpha }) { t, v -> t.copy(light = t.light.copy(glintAlpha = v)) },
+        float(LIGHT, "glintLength", 0f, 60f, true, { it.light.glintLength }) { t, v -> t.copy(light = t.light.copy(glintLength = v)) },
+        float(LIGHT, "edgeLift", 0f, 1f, true, { it.light.edgeLift }) { t, v -> t.copy(light = t.light.copy(edgeLift = v)) },
+        float(LIGHT, "downShade", 0f, 1f, true, { it.light.downShade }) { t, v -> t.copy(light = t.light.copy(downShade = v)) },
+        float(LIGHT, "secondaryRed", 0f, 1f, true, { it.light.secondaryRed }) { t, v -> t.copy(light = t.light.copy(secondaryRed = v)) },
+        float(LIGHT, "secondaryWidth", 0f, 1f, true, { it.light.secondaryWidth }) { t, v -> t.copy(light = t.light.copy(secondaryWidth = v)) },
+        color(LIGHT, "frameColor", true, { it.light.frameColor }) { t, v -> t.copy(light = t.light.copy(frameColor = v)) },
+        float(LIGHT, "frameGapPx", 0f, 14f, true, { it.light.frameGapPx }) { t, v -> t.copy(light = t.light.copy(frameGapPx = v)) },
+        float(LIGHT, "housingMargin", 0f, 30f, true, { it.light.housingMargin }) { t, v -> t.copy(light = t.light.copy(housingMargin = v)) },
+        float(LIGHT, "housingShadow", 0f, 1f, true, { it.light.housingShadow }) { t, v -> t.copy(light = t.light.copy(housingShadow = v)) },
     )
 
     fun fieldsOf(group: ThemeGroup) = all.filter { it.group === group }

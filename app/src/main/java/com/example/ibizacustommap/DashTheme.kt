@@ -13,6 +13,7 @@ data class DashTheme(
     val gear: GearTheme = GearTheme(),
     val typography: TypographyTheme = TypographyTheme(),
     val layout: LayoutTheme = LayoutTheme(),
+    val light: LightTheme = LightTheme(),
 )
 
 data class BloomTheme(
@@ -73,12 +74,12 @@ data class GearTheme(
 )
 
 data class TypographyTheme(
-    val valueRatio: Float = 0.285f,
-    val labelScale: Float = 0.4f,
-    val unitRatio: Float = 0.17f,
+    val valueCapShare: Float = 0.4f,
+    val labelScale: Float = 0.35f,
+    val unitScale: Float = 0.45f,
     val labelColor: Int = 0xFF8E8E96.toInt(),
-    val speedSize: Float = 37.5f,
-    val topSize: Float = 18.0f,
+    val speedSize: Float = 48.75f,
+    val topSize: Float = 25.2f,
     val scaleNumberSize: Float = 23.0f,
     val gaugeLabelScale: Float = 0.5f,
 )
@@ -88,4 +89,20 @@ data class LayoutTheme(
     val columnMax: Float = 334.03607f,
     val gaugeHeightShare: Float = 0.9082585f,
     val iconScale: Float = 1.0f,
+)
+
+data class LightTheme(
+    val bezelLight: Int = 0xFFE4E4E8.toInt(),
+    val bezelDark: Int = 0xFF18181B.toInt(),
+    val bezelSpecular: Float = 0.9f,
+    val glintAlpha: Float = 0.75f,
+    val glintLength: Float = 16.0f,
+    val edgeLift: Float = 0.16f,
+    val downShade: Float = 0.6f,
+    val secondaryRed: Float = 0.5f,
+    val secondaryWidth: Float = 0.5f,
+    val frameColor: Int = 0xFF0B0B0D.toInt(),
+    val frameGapPx: Float = 6.0f,
+    val housingMargin: Float = 8.0f,
+    val housingShadow: Float = 0.85f,
 )
