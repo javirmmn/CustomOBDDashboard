@@ -147,16 +147,14 @@ internal object DashboardIcons {
                 c.restore()
             }
             Icon.FUEL_DROP -> {
+                // Solo la gota, centrada en su hueco.
                 path.reset()
-                path.moveTo(px(0.3f), py(0.1f))
-                path.cubicTo(px(0.12f), py(0.4f), px(0.04f), py(0.58f), px(0.12f), py(0.74f))
-                path.cubicTo(px(0.2f), py(0.92f), px(0.4f), py(0.92f), px(0.48f), py(0.74f))
-                path.cubicTo(px(0.56f), py(0.58f), px(0.48f), py(0.4f), px(0.3f), py(0.1f))
+                path.moveTo(px(0.5f), py(0.1f))
+                path.cubicTo(px(0.32f), py(0.4f), px(0.24f), py(0.58f), px(0.32f), py(0.74f))
+                path.cubicTo(px(0.4f), py(0.92f), px(0.6f), py(0.92f), px(0.68f), py(0.74f))
+                path.cubicTo(px(0.76f), py(0.58f), px(0.68f), py(0.4f), px(0.5f), py(0.1f))
                 path.close()
                 c.drawPath(path, fill)
-                c.drawLine(px(0.6f), py(0.5f), px(0.95f), py(0.5f), stroke)
-                c.drawLine(px(0.83f), py(0.38f), px(0.95f), py(0.5f), stroke)
-                c.drawLine(px(0.83f), py(0.62f), px(0.95f), py(0.5f), stroke)
             }
             Icon.FUEL_PUMP -> {
                 oval.set(px(0.14f), py(0.12f), px(0.58f), py(0.92f))
