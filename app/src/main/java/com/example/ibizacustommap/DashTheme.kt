@@ -146,7 +146,7 @@ data class PlateTheme(
     val cellTextPad: Float = 64.0f,
     val cellTextScale: Float = 0.88f,
     val scaleNumberScale: Float = 0.85f,
-    val rpmGradient: Int = 1,
+    val rpmGradient: Int = 2,
     val rpmWhiteColor: Int = 0xFFFFFFFF.toInt(),
     val rpmWarmColor: Int = 0xFFFFBF9F.toInt(),
     val rpmOrangeColor: Int = 0xFFFF7800.toInt(),
@@ -155,6 +155,8 @@ data class PlateTheme(
     val rpmOrangeAt: Float = 4500.0f,
     val rpmGainB: Float = 0.6f,
     val scaleEndInsetDeg: Float = 6.0f,
+    val barInnerPad: Float = 60.0f,
+    val gearScale: Float = 1.15f,
 )
 
 data class PlateZonesTheme(
@@ -196,9 +198,9 @@ data class PlateZonesTheme(
     val bottom1B: Float = 0.9259f,
     val bottom2L: Float = 0.1875f,
     val bottom2T: Float = 0.8333f,
-    val bottom2R: Float = 0.36f,
+    val bottom2R: Float = 0.34f,
     val bottom2B: Float = 0.9259f,
-    val bottom3L: Float = 0.64f,
+    val bottom3L: Float = 0.66f,
     val bottom3T: Float = 0.8333f,
     val bottom3R: Float = 0.8271f,
     val bottom3B: Float = 0.9259f,

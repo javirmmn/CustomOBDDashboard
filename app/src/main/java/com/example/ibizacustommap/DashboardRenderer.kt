@@ -387,30 +387,33 @@ class DashboardRenderer(
             intArrayOf(scaleRgb(t.arc.redInnerColor, gain), scaleRgb(t.arc.redInnerColor, gain), scaleRgb(t.arc.redOuterColor, gain)),
             floatArrayOf(0f, g.gInner / g.gOuter, 1f), Shader.TileMode.CLAMP,
         )
-        // Placa (A y B): degradado por posición con los colores de los LEDs del
-        // primer diseño: blanco que se calienta, naranja y rojo al llegar a la zona roja.
+        // Placa (A y B), según rpmGradient: 1 = degradado por posición con los
+        // colores de los LEDs del primer diseño (blanco que se calienta, naranja
+        // y rojo); 2 = blanco plano y rojo plano desde la zona roja (corte
+        // seco), que solo se ve al llegar a ella; 0 = plateado + rojo.
         // En B, dos pasadas: el color tiñe la banda (multiplicar, conserva su
         // relieve y satura) y luego se le suma algo de luz (rpmGainB), para
-        // que el naranja y el rojo no se queden en un blanco lavado.
+        // que los colores no se queden en un blanco lavado.
         val p = t.plate
         fun rpmShader(k: Float): Shader {
             fun at(rpm: Float) = g.sweepFor(rpm) / 360f
+            val white = scaleRgb(p.rpmWhiteColor, k)
             val red = scaleRgb(p.rpmRedColor, k)
-            return SweepGradient(
-                0f, 0f,
-                intArrayOf(
-                    scaleRgb(p.rpmWhiteColor, k), scaleRgb(p.rpmWarmColor, k),
-                    scaleRgb(p.rpmOrangeColor, k), red, red, red,
-                ),
-                floatArrayOf(
-                    0f, at(p.rpmWarmAt),
-                    at(max(p.rpmWarmAt, p.rpmOrangeAt)),
-                    at(max(max(p.rpmWarmAt, p.rpmOrangeAt), RpmScale.RED_RPM)),
-                    g.scaleEnd, 1f,
-                ),
-            ).apply { setLocalMatrix(g.fromZero) }
+            val redAt = at(RpmScale.RED_RPM)
+            val (colors, stops) = if (p.rpmGradient == 2) {
+                intArrayOf(white, white, red, red) to floatArrayOf(0f, redAt, redAt, 1f)
+            } else {
+                intArrayOf(white, scaleRgb(p.rpmWarmColor, k), scaleRgb(p.rpmOrangeColor, k), red, red, red) to
+                    floatArrayOf(
+                        0f, at(p.rpmWarmAt),
+                        at(max(p.rpmWarmAt, p.rpmOrangeAt)),
+                        at(max(max(p.rpmWarmAt, p.rpmOrangeAt), RpmScale.RED_RPM)),
+                        g.scaleEnd, 1f,
+                    )
+            }
+            return SweepGradient(0f, 0f, colors, stops).apply { setLocalMatrix(g.fromZero) }
         }
-        val useGradient = g.plateMode && p.rpmGradient == 1
+        val useGradient = g.plateMode && p.rpmGradient != 0
         rpmGradient = if (useGradient) rpmShader(if (g.arcOnBand) p.rpmGainB else 1f) else null
         rpmTint = if (useGradient && g.arcOnBand) rpmShader(1f) else null
         setAdditive(arcPaint, g.arcOnBand)
@@ -670,7 +673,10 @@ class DashboardRenderer(
             val right = i >= 3
             val barBottom = r.top + barTop + barH
             if (plateMode) {
-                RectF(r.left + zonePad, r.top + barTop, r.right - zonePad, barBottom)
+                // Por el lado del cuentavueltas los paneles se cierran en chaflán: más margen ahí.
+                val innerPad = pt.barInnerPad * designPerPlatePx
+                if (right) RectF(r.left + innerPad, r.top + barTop, r.right - zonePad, barBottom)
+                else RectF(r.left + zonePad, r.top + barTop, r.right - innerPad, barBottom)
             } else {
                 // A la altura de la barra, cuánto se mete cada chaflán inferior (más 4 de aire).
                 fun inset(cut: Float) = max(12f, min(cut, PANEL_H / 2f) - (r.bottom - barBottom) + 4f)
@@ -1319,6 +1325,8 @@ class DashboardRenderer(
         // justo en ellos el anillo se cierra contra el cajetín de la velocidad.
         val inset = if (g.plateMode) sTheme.plate.scaleEndInsetDeg else 0f
         for (k in RpmScale.labels) {
+            // Con la placa la escala empieza sin número (el 0 sobra).
+            if (g.plateMode && k == 0) continue
             val deg = g.angleFor(k * 1000f).coerceIn(g.startDeg + inset, g.startDeg + g.sweepDeg - inset)
             val a = Math.toRadians(deg.toDouble())
             val ca = cos(a).toFloat()
@@ -1533,7 +1541,7 @@ class DashboardRenderer(
         numberPaint.textAlign = Paint.Align.CENTER
         numberPaint.color = if (noGear) NO_DATA_GRAY else Color.WHITE
         // La cifra ocupa heightShare del diámetro del anillo interior que la rodea (en la placa, del alto de su zona).
-        val gearSize = dTheme.gear.heightShare * g.gearRefH / gearCapRatio
+        val gearSize = dTheme.gear.heightShare * g.gearRefH / gearCapRatio * (if (g.plateMode) dTheme.plate.gearScale else 1f)
         fit(numberPaint, gear, gearSize, g.gearMaxW)
         // Centrada en el interior del cuentavueltas por su silueta real (así
         // también el "--" queda en el centro).
