@@ -101,6 +101,10 @@ class DashboardRenderer(
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.BUTT
     }
+    /** Variante B: tiñe la banda metálica (multiplica) antes de sumarle la luz del arco. */
+    private val tintPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        if (Build.VERSION.SDK_INT >= 29) blendMode = BlendMode.MULTIPLY else xfermode = MULTIPLY_MODE
+    }
     // Geometría angular: ningún trazo con remate ni unión redondos.
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -181,6 +185,8 @@ class DashboardRenderer(
     private var redActive: Shader? = null
     /** Placa: degradado de colores del tramo encendido (null = plateado + rojo). */
     private var rpmGradient: Shader? = null
+    /** Placa B: el mismo degradado a tono completo, para teñir la banda (null en A). */
+    private var rpmTint: Shader? = null
     private var gearHaloColor = 0
 
     /** Lienzo de la capa emisiva estática (1/4); solo mientras se construye la capa estática. */
@@ -383,15 +389,18 @@ class DashboardRenderer(
         )
         // Placa (A y B): degradado por posición con los colores de los LEDs del
         // primer diseño: blanco que se calienta, naranja y rojo al llegar a la zona roja.
+        // En B, dos pasadas: el color tiñe la banda (multiplicar, conserva su
+        // relieve y satura) y luego se le suma algo de luz (rpmGainB), para
+        // que el naranja y el rojo no se queden en un blanco lavado.
         val p = t.plate
-        rpmGradient = if (g.plateMode && p.rpmGradient == 1) {
+        fun rpmShader(k: Float): Shader {
             fun at(rpm: Float) = g.sweepFor(rpm) / 360f
-            val red = scaleRgb(p.rpmRedColor, gain)
-            SweepGradient(
+            val red = scaleRgb(p.rpmRedColor, k)
+            return SweepGradient(
                 0f, 0f,
                 intArrayOf(
-                    scaleRgb(p.rpmWhiteColor, gain), scaleRgb(p.rpmWarmColor, gain),
-                    scaleRgb(p.rpmOrangeColor, gain), red, red, red,
+                    scaleRgb(p.rpmWhiteColor, k), scaleRgb(p.rpmWarmColor, k),
+                    scaleRgb(p.rpmOrangeColor, k), red, red, red,
                 ),
                 floatArrayOf(
                     0f, at(p.rpmWarmAt),
@@ -400,9 +409,10 @@ class DashboardRenderer(
                     g.scaleEnd, 1f,
                 ),
             ).apply { setLocalMatrix(g.fromZero) }
-        } else {
-            null
         }
+        val useGradient = g.plateMode && p.rpmGradient == 1
+        rpmGradient = if (useGradient) rpmShader(if (g.arcOnBand) p.rpmGainB else 1f) else null
+        rpmTint = if (useGradient && g.arcOnBand) rpmShader(1f) else null
         setAdditive(arcPaint, g.arcOnBand)
         val c = t.gear.haloColor
         val k = t.gear.haloIntensity
@@ -1559,6 +1569,10 @@ class DashboardRenderer(
         arcPaint.strokeWidth = g.band
         if (gradient != null) {
             // Tramo encendido de un solo trazo: los colores avanzan con las vueltas.
+            rpmTint?.let {
+                tintPaint.shader = it
+                bandArc(c, g, g.startDeg, g.sweepFor(v), tintPaint)
+            }
             arcPaint.shader = gradient
             bandArc(c, g, g.startDeg, g.sweepFor(v), arcPaint)
         } else {
@@ -2560,6 +2574,7 @@ class DashboardRenderer(
 
         /** Suma (mezcla aditiva) antes de API 29. */
         private val ADD_MODE = PorterDuffXfermode(PorterDuff.Mode.ADD)
+        private val MULTIPLY_MODE = PorterDuffXfermode(PorterDuff.Mode.MULTIPLY)
 
         // Modo calibración: grosor (px reales), colores y medidas (unidades locales).
         private const val CALIB_LINE_PX = 2f

@@ -153,6 +153,7 @@ data class PlateTheme(
     val rpmRedColor: Int = 0xFFFF3232.toInt(),
     val rpmWarmAt: Float = 4000.0f,
     val rpmOrangeAt: Float = 4500.0f,
+    val rpmGainB: Float = 0.6f,
 )
 
 data class PlateZonesTheme(

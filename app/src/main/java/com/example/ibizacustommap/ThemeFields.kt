@@ -162,6 +162,7 @@ object ThemeFields {
         color(PLATE, "rpmRedColor", false, { it.plate.rpmRedColor }) { t, v -> t.copy(plate = t.plate.copy(rpmRedColor = v)) },
         float(PLATE, "rpmWarmAt", 0f, 7000f, false, { it.plate.rpmWarmAt }) { t, v -> t.copy(plate = t.plate.copy(rpmWarmAt = v)) },
         float(PLATE, "rpmOrangeAt", 0f, 7000f, false, { it.plate.rpmOrangeAt }) { t, v -> t.copy(plate = t.plate.copy(rpmOrangeAt = v)) },
+        float(PLATE, "rpmGainB", 0f, 1.5f, false, { it.plate.rpmGainB }) { t, v -> t.copy(plate = t.plate.copy(rpmGainB = v)) },
         float(ZONES, "cell1L", 0f, 1f, true, { it.zones.cell1L }) { t, v -> t.copy(zones = t.zones.copy(cell1L = v)) },
         float(ZONES, "cell1T", 0f, 1f, true, { it.zones.cell1T }) { t, v -> t.copy(zones = t.zones.copy(cell1T = v)) },
         float(ZONES, "cell1R", 0f, 1f, true, { it.zones.cell1R }) { t, v -> t.copy(zones = t.zones.copy(cell1R = v)) },
