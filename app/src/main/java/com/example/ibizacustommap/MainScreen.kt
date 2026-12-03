@@ -2,7 +2,6 @@ package com.example.ibizacustommap
 
 import android.content.SharedPreferences
 import android.graphics.Canvas
-import android.graphics.Rect
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -94,13 +93,6 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
     private var redrawInProgress = false
     private var redrawQueued = false
 
-    private var lastVisible: Rect? = null
-
-    // Zona que Android Auto garantiza libre (sin la barra de acciones). Se
-    // escribe en el hilo principal y se lee en el de render.
-    @Volatile
-    private var lastStable: Rect? = null
-
     private val navigationManagerCallback =
         object : NavigationManagerCallback {
             override fun onStopNavigation() {
@@ -169,17 +161,10 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
         renderHandler.postDelayed(refreshTickerRunnable, REFRESH_TICK_MS)
     }
 
-    override fun onVisibleAreaChanged(visibleArea: Rect) {
-        if (lastVisible?.equals(visibleArea) == true) return
-        lastVisible = Rect(visibleArea)
-        scheduleRedraw()
-    }
-
-    override fun onStableAreaChanged(stableArea: Rect) {
-        if (lastStable?.equals(stableArea) == true) return
-        lastStable = Rect(stableArea)
-        scheduleRedraw()
-    }
+    // Sin onVisibleAreaChanged / onStableAreaChanged: el salpicadero ocupa la
+    // superficie entera, como un mapa. El área estable deja fuera la franja
+    // del botón de salir y márgenes laterales, y dibujar solo dentro de ella
+    // dejaba un marco negro en el coche; el botón se oculta solo.
 
     override fun onSurfaceDestroyed(surfaceContainer: SurfaceContainer) {
         renderHandler.removeCallbacks(redrawRunnable)
@@ -187,8 +172,6 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
         if (this.surfaceContainer === surfaceContainer) {
             this.surfaceContainer = null
         }
-        lastVisible = null
-        lastStable = null
         synchronized(renderStateLock) {
             redrawInProgress = false
             redrawQueued = false
@@ -256,7 +239,7 @@ class MainScreen(carContext: CarContext) : Screen(carContext), SurfaceCallback {
         }
 
         try {
-            renderer.draw(canvas, w, h, snapshot, area = lastStable)
+            renderer.draw(canvas, w, h, snapshot)
         } catch (e: Exception) {
             Log.e(TAG, "Draw error", e)
         } finally {

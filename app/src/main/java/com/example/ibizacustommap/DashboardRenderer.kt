@@ -62,7 +62,7 @@ import kotlin.math.sqrt
  * hay [metricsSink].
  *
  * Coordenadas: lienzo de diseño de [DESIGN_W] × [DESIGN_H] unidades escalado
- * al área disponible (stableArea de Android Auto).
+ * a la superficie entera de Android Auto (o al área que se le pase).
  */
 class DashboardRenderer(
     private val logo: Bitmap? = null,
